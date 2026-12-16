@@ -183,16 +183,9 @@ td.lead, th.lead { color: var(--fg); }
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 .modal { background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 18px; padding: 20px; width: min(760px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 14px; }
-.modal.wide { width: min(980px, 100%); }
+.modal.wide { width: min(1080px, 100%); }
 .modal h2 { font-size: 24px; }
 .ok { color: var(--ok); } .bad { color: var(--bad); }
-.deckrow { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
-.deckrow:first-of-type { border-top: 0; }
-.deckrow h3 { font-size: 17px; display: flex; gap: 8px; align-items: center; }
-.deckrow h3::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--deck); }
-.deckrow p { font-size: 13.5px; color: var(--muted); max-width: 80ch; }
-.deckrow .cards { display: flex; flex-wrap: wrap; gap: 6px; }
-.deckrow .card { --cw: 46px; }
 .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .rank li { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); }
 .rank .pos { font-family: var(--f-display); font-weight: 800; font-size: 22px; }
@@ -221,6 +214,25 @@ td.lead, th.lead { color: var(--fg); }
 @media (prefers-reduced-motion: reduce) {
   button.card.playable { transition: none; }
   button.card.playable:hover { transform: none; }
+}
+
+/* ---------- cartes d'identité des decks ---------- */
+.idgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; justify-items: center; }
+.idcard {
+  --idbg: #333333; --idink: #f8efa6; --idgold: #f3d977; --idcw: 42px;
+  width: 310px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  background: var(--idbg); color: var(--idgold); border: 3px solid var(--deck); border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+.idcard h3 { font-size: 25px; font-weight: 800; color: #fbe591; line-height: 1.1; }
+.idtxt { font-size: 12.5px; font-weight: 700; line-height: 1.4; }
+.idart { flex: 1; min-height: 140px; display: grid; place-items: center; color: var(--idink); padding: 4px 0; }
+.idart .art { width: 140px; height: 140px; display: block; }
+.idcards { display: grid; grid-template-columns: repeat(6, var(--idcw)); gap: 5px; justify-content: center; }
+.idcards .card { --cw: var(--idcw); border-radius: 6px; }
+@media (max-width: 420px) {
+  .idgrid { grid-template-columns: minmax(0, 1fr); }
+  .idcard { --idcw: 36px; padding: 14px 12px; }
 }
 
 </style>
@@ -263,7 +275,7 @@ td.lead, th.lead { color: var(--fg); }
     bonus: { justicier: 20, chanceux: 20, saboteur: 20 },
     trickPts: {
       bras: 3, justicier: 3, maitre: 3, fou: 10, parieur: 6, chanceux: 3, stratege: 20, saboteur: 1, atout: 2,
-      fantome: 5, destructeur: 3, copieur: 5, equilibriste: 4, ancre: 2, furtif: 3
+      fantome: 5, destructeur: 3, copieur: 5, equilibriste: 4, ancre: 3, furtif: 3
     },
     atoutMode: 'suit', // 'suit' : une couleur d'atout tirée à chaque manche ; 'all' : toutes les cartes de l'Atout sont atout
     atoutCloverCounts: false,
@@ -360,7 +372,7 @@ td.lead, th.lead { color: var(--fg); }
         });
         break;
       case 'ancre':
-        [6, 6, 7, 7, 5, 5, 8, 8, 9, 9, 1, 1].forEach(function (v, k) { c.push(num(id, k, v)); });
+        [6, 6, 7, 7, 5, 5, 8, 8, 9, 4, 1, 1].forEach(function (v, k) { c.push(num(id, k, v)); });
         break;
       case 'furtif':
         for (i = 0; i < 12; i++) c.push(num(id, i, i));
@@ -389,7 +401,7 @@ td.lead, th.lead { color: var(--fg); }
       case 'copieur': return 'Ses huit cartes X+1 valent la carte du joueur de droite (flèche →) ou de gauche (flèche ←), plus 1. Les places sont celles de la table, en cercle. Si le voisin n’a plus de carte dans le pli, X vaut 0. Pli : ' + tp.copieur + ' points.';
       case 'equilibriste': return 'Quand il joue l’un de ses cinq 6 (⊕), la valeur la plus haute du pli est ignorée, la sienne comprise si son 6 est le plus haut. Pli : ' + tp.equilibriste + ' points.';
       case 'furtif': return 'Cartes de 0 à 11. Quand il remporte un pli, il choisit quel joueur, lui compris, joue en premier au pli suivant. Pli : ' + tp.furtif + ' points.';
-      case 'ancre': return 'Après un pli, il peut laisser sa carte en place : elle compte à nouveau au pli suivant. En échange, il défausse une carte de sa main à la place d’en jouer une. Pas après le dernier pli. Pli : ' + tp.ancre + ' points.';
+      case 'ancre': return 'Après un pli qu’il a remporté, il peut laisser sa carte en place : elle compte à nouveau au pli suivant. En échange, il défausse une carte de sa main à la place d’en jouer une. Pas après le dernier pli. Pli : ' + tp.ancre + ' points.';
     }
     return '';
   }
@@ -497,15 +509,19 @@ td.lead, th.lead { color: var(--fg); }
     return res;
   }
 
-  // Place les cartes laissées en place par l'ancré quand son tour arrive.
+  // Les cartes laissées en place restent sur la table : elles sont posées dès le début du pli
+  // (donc ciblables par un destructeur), puis le tour saute les places déjà occupées.
   function advance(g) {
-    var r = g.cur;
-    while (r.plays.length < g.n && r.anchored[r.turn]) {
-      var s = r.turn;
-      r.plays.push({ seat: s, card: r.anchored[s], destroyed: false, anchored: true });
-      r.anchored[s] = null;
-      r.turn = (s + 1) % g.n;
+    var r = g.cur, n = g.n, k, s;
+    function played(seat) { return r.plays.some(function (p) { return p.seat === seat; }); }
+    for (k = 0; k < n; k++) {
+      s = (r.leader + k) % n;
+      if (r.anchored[s] && r.plays.length < n && !played(s)) {
+        r.plays.push({ seat: s, card: r.anchored[s], destroyed: false, anchored: true });
+        r.anchored[s] = null;
+      }
     }
+    while (r.plays.length < n && played(r.turn)) r.turn = (r.turn + 1) % n;
   }
 
   function destroyTargets(g) {
@@ -544,7 +560,7 @@ td.lead, th.lead { color: var(--fg); }
     res.chooserSeat = !res.void && !res.roundOver && r.deckOf[res.winner] === 'furtif' ? res.winner : -1;
     if (!res.void && !res.roundOver) {
       res.plays.forEach(function (p) {
-        if (!p.destroyed && r.deckOf[p.seat] === 'ancre' && r.hands[p.seat].length > 0) res.anchorSeat = p.seat;
+        if (!p.destroyed && r.deckOf[p.seat] === 'ancre' && p.seat === res.winner && r.hands[p.seat].length > 0) res.anchorSeat = p.seat;
       });
     }
     return res;
@@ -696,8 +712,8 @@ td.lead, th.lead { color: var(--fg); }
       var fixed = plays.length === n;
       var s = (seat + 1) % n;
       while (plays.length < n) {
-        if (r.anchored[s]) addPlay(g, plays, s, r.anchored[s], true);
-        else addPlay(g, plays, s, rnd(legalCards(g, s)), false);
+        if (plays.some(function (p) { return p.seat === s; })) { s = (s + 1) % n; continue; }
+        addPlay(g, plays, s, rnd(legalCards(g, s)), false);
         s = (s + 1) % n;
       }
       var res = resolvePlays(g, plays);
@@ -944,6 +960,61 @@ td.lead, th.lead { color: var(--fg); }
     left: '<svg class="badge wide" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M21.500 9h-10V5l-9 7 9 7v-4h10z"/></svg>',
     plus: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.500" stroke="#d1303a" stroke-width="1.8"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="2.6"/></svg>'
   };
+
+
+  // ---------- illustrations des cartes d'identité ----------
+  var HEART = 'M0 0C-4-6-16-14-16-26C-16-34-6-36 0-28C6-36 16-34 16-26C16-14 4-6 0 0Z';
+  var ART = {
+    bras: '<path d="M33 100L36 66H72L75 100Z"/><rect x="28" y="38" width="50" height="34" rx="9"/>' +
+      '<rect x="28" y="22" width="11" height="26" rx="5.5"/><rect x="40.5" y="17" width="11" height="31" rx="5.5"/>' +
+      '<rect x="53" y="17" width="11" height="31" rx="5.5"/><rect x="65.5" y="22" width="11" height="26" rx="5.5"/>' +
+      '<rect x="19" y="49" width="38" height="14" rx="7" stroke="var(--idbg)" stroke-width="2.2"/>',
+    justicier: '<circle cx="50" cy="13" r="5"/><rect x="47.5" y="13" width="5" height="70" rx="2"/><path d="M30 94H70L64 83H36Z"/>' +
+      '<rect x="12" y="24" width="76" height="4.5" rx="2.2"/>' +
+      '<path d="M20 28L9 58M20 28L31 58M80 28L69 58M80 28L91 58" stroke="currentColor" stroke-width="1.8" fill="none"/>' +
+      '<path d="M5 58H35Q33 71 20 71Q7 71 5 58ZM65 58H95Q93 71 80 71Q67 71 65 58Z"/>',
+    maitre: '<path d="M12 78L8 34L30 52L50 22L70 52L92 34L88 78Z"/><rect x="12" y="81" width="76" height="10" rx="3"/>' +
+      '<circle cx="8" cy="30" r="5"/><circle cx="50" cy="17" r="5"/><circle cx="92" cy="30" r="5"/>' +
+      '<circle cx="30" cy="67" r="3.4" fill="var(--idbg)"/><circle cx="50" cy="67" r="3.4" fill="var(--idbg)"/><circle cx="70" cy="67" r="3.4" fill="var(--idbg)"/>',
+    fou: '<g stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="13">' +
+      '<path d="M32 72Q30 40 12 38"/><path d="M68 72Q70 40 88 38"/><path d="M50 72Q48 44 58 20"/></g>' +
+      '<rect x="22" y="68" width="56" height="15" rx="5"/><circle cx="11" cy="37" r="7"/><circle cx="89" cy="37" r="7"/><circle cx="58" cy="15" r="7"/>',
+    parieur: '<g transform="rotate(14 65 33)"><rect x="44" y="12" width="42" height="42" rx="8"/>' +
+      '<circle cx="55" cy="23" r="4" fill="var(--idbg)"/><circle cx="65" cy="33" r="4" fill="var(--idbg)"/><circle cx="75" cy="43" r="4" fill="var(--idbg)"/></g>' +
+      '<g transform="rotate(-8 37 67)"><rect x="14" y="44" width="46" height="46" rx="8" stroke="var(--idbg)" stroke-width="2.6"/>' +
+      '<circle cx="25" cy="55" r="4.4" fill="var(--idbg)"/><circle cx="49" cy="55" r="4.4" fill="var(--idbg)"/><circle cx="37" cy="67" r="4.4" fill="var(--idbg)"/>' +
+      '<circle cx="25" cy="79" r="4.4" fill="var(--idbg)"/><circle cx="49" cy="79" r="4.4" fill="var(--idbg)"/></g>',
+    chanceux: [0, 90, 180, 270].map(function (a) { return '<path transform="translate(50 46) rotate(' + a + ') scale(.92)" d="' + HEART + '"/>'; }).join('') +
+      '<path d="M50 80Q50 93 63 97" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round"/>',
+    stratege: '<path d="M26 92H74V82H26Z"/><path d="M31 82L35 44H65L69 82Z"/><path d="M26 44V16H38V25H44V16H56V25H62V16H74V44Z"/>' +
+      '<path d="M26 44H74" stroke="var(--idbg)" stroke-width="2.4"/>',
+    saboteur: '<circle cx="44" cy="62" r="30"/><path d="M58 36L68 26L77 35L67 45Z"/>' +
+      '<path d="M71 29Q79 14 90 19" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+      '<path d="M90 8L92.5 15L99 17.5L92.5 20L90 27L87.5 20L81 17.5L87.5 15Z"/>' +
+      '<path d="M26 56Q30 46 41 43" stroke="var(--idbg)" stroke-width="3.6" fill="none" stroke-linecap="round"/>',
+    atout: '<g font-family="Arial,\'Segoe UI Symbol\',sans-serif" font-size="52" text-anchor="middle">' +
+      '<text x="26" y="48">♠</text><text x="74" y="48">♥</text><text x="26" y="94">♦</text><text x="74" y="94">♣</text></g>',
+    fantome: '<path d="M20 92V44a30 30 0 0 1 60 0V92l-10-9-10 9-10-9-10 9-10-9Z"/>' +
+      '<ellipse cx="40" cy="46" rx="4.6" ry="6.4" fill="var(--idbg)"/><ellipse cx="60" cy="46" rx="4.6" ry="6.4" fill="var(--idbg)"/>' +
+      '<ellipse cx="50" cy="65" rx="5.4" ry="7.4" fill="var(--idbg)"/>',
+    destructeur: '<path d="M50 6L88 21V50C88 75 71 89 50 97C29 89 12 75 12 50V21Z"/>' +
+      '<path d="M55 8L44 38L62 52L46 74L53 96" stroke="var(--idbg)" stroke-width="4.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>',
+    copieur: '<rect x="42" y="8" width="46" height="64" rx="7" opacity=".5"/>' +
+      '<rect x="14" y="28" width="46" height="64" rx="7" stroke="var(--idbg)" stroke-width="3"/>' +
+      '<text x="37" y="67" text-anchor="middle" font-size="20" font-weight="800" font-family="Arial,sans-serif" fill="var(--idbg)">X+1</text>',
+    equilibriste: '<g stroke="currentColor" fill="none" stroke-linecap="round"><path d="M3 91H97" stroke-width="3.2"/>' +
+      '<path d="M50 43V68M50 68L42 88M50 68L58 88" stroke-width="5.4"/><path d="M8 53H92" stroke-width="3"/></g>' +
+      '<circle cx="50" cy="32" r="8.5"/><circle cx="8" cy="53" r="4.5"/><circle cx="92" cy="53" r="4.5"/>',
+    ancre: '<g stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><circle cx="50" cy="18" r="8"/>' +
+      '<path d="M50 26V88M32 40H68M18 62C20 82 36 90 50 90C64 90 80 82 82 62"/></g>' +
+      '<path d="M18 50L28 66H8ZM82 50L92 66H72Z"/>',
+    furtif: '<path d="M50 5C36 12 28 26 29 44C20 54 12 72 9 95H91C88 72 80 54 71 44C72 26 64 12 50 5Z"/>' +
+      '<path d="M50 24C41 28 38 38 38 47C38 57 43 63 50 63C57 63 62 57 62 47C62 38 59 28 50 24Z" fill="var(--idbg)"/>' +
+      '<ellipse cx="45" cy="47" rx="2.8" ry="3.6"/><ellipse cx="55" cy="47" rx="2.8" ry="3.6"/>'
+  };
+  function artHTML(id) {
+    return '<svg class="art" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor" stroke="none">' + ART[id] + '</svg>';
+  }
 
   // ---------- état ----------
   function allPool() { var p = {}; A.DECK_ORDER.forEach(function (id) { p[id] = true; }); return p; }
@@ -1237,16 +1308,19 @@ td.lead, th.lead { color: var(--fg); }
   // ---------- fenêtres ----------
   function rulesOverlay() {
     var set = ui.g ? ui.g.settings : ui.cfg.settings, n = ui.g ? ui.g.n : ui.cfg.n;
-    function rows(ids) {
-      return ids.map(function (id) {
-        var cards = A.buildDeck(id, set, n).map(function (c) { return cardHTML(c); }).join('');
-        return '<article class="deckrow" style="--deck:' + A.META[id].color + '"><h3>' + esc(A.META[id].name) + '</h3><p>' + esc(A.rulesText(id, set, n)) + '</p><div class="cards">' + cards + '</div></article>';
-      }).join('');
+    function cards(ids) {
+      return '<div class="idgrid">' + ids.map(function (id) {
+        var m = A.META[id];
+        var deck = A.buildDeck(id, set, n).map(function (c) { return cardHTML(c); }).join('');
+        return '<article class="idcard" style="--deck:' + m.color + '"><h3>' + esc(m.name) + '</h3>' +
+          '<p class="idtxt">' + esc(A.rulesText(id, set, n)) + '</p><div class="idart">' + artHTML(id) + '</div>' +
+          '<div class="idcards">' + deck + '</div></article>';
+      }).join('') + '</div>';
     }
     return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-rules"><div class="modal wide">' +
       '<div class="row" style="justify-content:space-between;align-items:center"><h2 id="ov-rules">Les decks</h2><button type="button" class="btn" data-act="closeOverlay" id="ov-close">Fermer</button></div>' +
-      '<h3 class="sub" style="margin-top:0">Decks de base</h3>' + rows(A.BASE_DECKS) +
-      '<h3 class="sub">Decks complémentaires</h3>' + rows(A.EXTRA_DECKS) + '</div></div>';
+      '<h3 class="sub" style="margin-top:0">Decks de base</h3>' + cards(A.BASE_DECKS) +
+      '<h3 class="sub">Decks complémentaires</h3>' + cards(A.EXTRA_DECKS) + '</div></div>';
   }
 
   function roundEndOverlay() {
