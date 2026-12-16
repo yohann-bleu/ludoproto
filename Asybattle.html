@@ -238,7 +238,7 @@ td.lead, th.lead { color: var(--fg); }
   var SUIT_NAME = { S: 'Pique', H: 'Cœur', D: 'Carreau', C: 'Trèfle' };
 
   var BASE_DECKS = ['bras', 'justicier', 'maitre', 'fou', 'parieur', 'chanceux', 'stratege', 'saboteur', 'atout'];
-  var EXTRA_DECKS = ['fantome', 'destructeur', 'copieur', 'equilibriste', 'ancre'];
+  var EXTRA_DECKS = ['fantome', 'destructeur', 'copieur', 'equilibriste', 'ancre', 'furtif'];
   var DECK_ORDER = BASE_DECKS.concat(EXTRA_DECKS);
   var META = {
     bras:         { name: 'Le bras droit',  short: 'Bras droit',  color: '#3a78ee' },
@@ -254,15 +254,16 @@ td.lead, th.lead { color: var(--fg); }
     destructeur:  { name: 'Le destructeur', short: 'Destructeur', color: '#e8741c' },
     copieur:      { name: 'Le copieur',     short: 'Copieur',     color: '#a6603a' },
     equilibriste: { name: "L'équilibriste", short: 'Équilibriste', color: '#b13fb1' },
-    ancre:        { name: "L'ancré",        short: 'Ancré',       color: '#34506b' }
+    ancre:        { name: "L'ancré",        short: 'Ancré',       color: '#34506b' },
+    furtif:       { name: 'Le furtif',      short: 'Furtif',      color: '#22252e' }
   };
 
   var DEFAULTS = {
     justiceCount: 0, // 0 = nombre de joueurs - 1
     bonus: { justicier: 20, chanceux: 20, saboteur: 20 },
     trickPts: {
-      bras: 3, justicier: 3, maitre: 3, fou: 5, parieur: 6, chanceux: 3, stratege: 7, saboteur: 1, atout: 2,
-      fantome: 5, destructeur: 3, copieur: 5, equilibriste: 3, ancre: 2
+      bras: 3, justicier: 3, maitre: 3, fou: 10, parieur: 6, chanceux: 3, stratege: 20, saboteur: 1, atout: 2,
+      fantome: 5, destructeur: 3, copieur: 5, equilibriste: 4, ancre: 2, furtif: 3
     },
     atoutMode: 'suit', // 'suit' : une couleur d'atout tirée à chaque manche ; 'all' : toutes les cartes de l'Atout sont atout
     atoutCloverCounts: false,
@@ -355,11 +356,14 @@ td.lead, th.lead { color: var(--fg); }
         break;
       case 'equilibriste':
         [6, 6, 6, 6, 6, 2, 3, 11, 9, 7, 5, 0].forEach(function (v, k) {
-          c.push(num(id, k, v, k < 5 ? { power: 'balance', alt: k === 4 } : null));
+          c.push(num(id, k, v, k < 5 ? { power: 'balance' } : null));
         });
         break;
       case 'ancre':
         [6, 6, 7, 7, 5, 5, 8, 8, 9, 9, 1, 1].forEach(function (v, k) { c.push(num(id, k, v)); });
+        break;
+      case 'furtif':
+        for (i = 0; i < 12; i++) c.push(num(id, i, i));
         break;
     }
     return c;
@@ -383,7 +387,8 @@ td.lead, th.lead { color: var(--fg); }
       case 'fantome': return 'Trois cartes fantôme (valeur 0). Si une carte fantôme est jouée, le pli est ignoré : personne ne le remporte, les cartes sont écartées et le même joueur relance. Pli : ' + tp.fantome + ' points.';
       case 'destructeur': return 'Quand il joue l’un de ses quatre destructeurs (6, 6, 7, 7), il peut retirer de la manche une autre carte déjà jouée dans le pli en cours. Pli : ' + tp.destructeur + ' points.';
       case 'copieur': return 'Ses huit cartes X+1 valent la carte du joueur de droite (flèche →) ou de gauche (flèche ←), plus 1. Les places sont celles de la table, en cercle. Si le voisin n’a plus de carte dans le pli, X vaut 0. Pli : ' + tp.copieur + ' points.';
-      case 'equilibriste': return 'Quand il joue l’un de ses cinq 6 (⊕ ou ⊘), la valeur la plus haute des autres cartes du pli est ignorée. Pli : ' + tp.equilibriste + ' points.';
+      case 'equilibriste': return 'Quand il joue l’un de ses cinq 6 (⊕), la valeur la plus haute du pli est ignorée, la sienne comprise si son 6 est le plus haut. Pli : ' + tp.equilibriste + ' points.';
+      case 'furtif': return 'Cartes de 0 à 11. Quand il remporte un pli, il choisit quel joueur, lui compris, joue en premier au pli suivant. Pli : ' + tp.furtif + ' points.';
       case 'ancre': return 'Après un pli, il peut laisser sa carte en place : elle compte à nouveau au pli suivant. En échange, il défausse une carte de sa main à la place d’en jouer une. Pas après le dernier pli. Pli : ' + tp.ancre + ' points.';
     }
     return '';
@@ -471,9 +476,14 @@ td.lead, th.lead { color: var(--fg); }
     function key(k) { return (isTrump(g, plays[k].card) ? 1000 : 0) + vals[k]; }
     for (i = 0; i < plays.length; i++) {
       if (!live(i) || plays[i].card.power !== 'balance') continue;
-      var best = -1;
-      for (j = 0; j < plays.length; j++) if (j !== i && live(j)) best = Math.max(best, key(j));
-      if (best >= 0) for (j = 0; j < plays.length; j++) if (j !== i && live(j) && key(j) === best && ignored.indexOf(j) < 0) ignored.push(j);
+      var best = -1, top = [], rest = 0;
+      for (j = 0; j < plays.length; j++) if (live(j)) best = Math.max(best, key(j));
+      for (j = 0; j < plays.length; j++) {
+        if (!live(j)) continue;
+        if (key(j) === best) top.push(j); else rest++;
+      }
+      // Si toutes les cartes du pli sont à égalité au plus haut, rien n'est ignoré.
+      if (rest > 0) top.forEach(function (j) { if (ignored.indexOf(j) < 0) ignored.push(j); });
     }
     var maxK = -1, win = -1;
     for (i = 0; i < plays.length; i++) {
@@ -531,6 +541,7 @@ td.lead, th.lead { color: var(--fg); }
     res.leader = r.leader;
     res.roundOver = r.trickNo + 1 >= TRICKS;
     res.anchorSeat = -1;
+    res.chooserSeat = !res.void && !res.roundOver && r.deckOf[res.winner] === 'furtif' ? res.winner : -1;
     if (!res.void && !res.roundOver) {
       res.plays.forEach(function (p) {
         if (!p.destroyed && r.deckOf[p.seat] === 'ancre' && r.hands[p.seat].length > 0) res.anchorSeat = p.seat;
@@ -548,7 +559,7 @@ td.lead, th.lead { color: var(--fg); }
     return best;
   }
 
-  function finishTrick(g, anchor, discardId) {
+  function finishTrick(g, anchor, discardId, nextLeader) {
     var r = g.cur, res = previewTrick(g);
     res.anchorChoice = !!(anchor && res.anchorSeat >= 0);
     if (res.anchorChoice) {
@@ -563,7 +574,14 @@ td.lead, th.lead { color: var(--fg); }
       if (res.anchorChoice && p.seat === res.anchorSeat) { r.anchored[p.seat] = p.card; return; }
       r.piles[res.winner].push({ card: p.card, from: p.seat });
     });
-    if (!res.void) { r.tricks[res.winner]++; r.leader = res.winner; }
+    if (!res.void) {
+      r.tricks[res.winner]++;
+      r.leader = res.winner;
+      if (res.chooserSeat >= 0) {
+        r.leader = nextLeader != null && nextLeader >= 0 && nextLeader < g.n ? nextLeader : res.winner;
+        res.nextLeader = r.leader;
+      }
+    }
     r.lastTrick = res;
     r.plays = [];
     r.trickNo++;
@@ -832,6 +850,11 @@ td.lead, th.lead { color: var(--fg); }
     return chooseDestroy(g, seat, r.plays, card);
   }
 
+  // Le furtif désigne le joueur qui précède sa place : il joue en dernier au pli suivant.
+  function aiFurtif(g, seat) {
+    return (seat + 1) % g.n;
+  }
+
   // Décision de l'ancré après un pli complet : laisser sa carte en place ?
   function aiAnchor(g, seat, res) {
     var r = g.cur, n = g.n, set = g.settings;
@@ -869,7 +892,7 @@ td.lead, th.lead { color: var(--fg); }
     newGame: newGame, startRound: startRound, legalCards: legalCards, playCard: playCard,
     previewTrick: previewTrick, finishTrick: finishTrick, resolvePlays: resolvePlays, copySource: copySource,
     destroyTargets: destroyTargets, scoreRound: scoreRound, evalObjective: evalObjective, nextHint: nextHint,
-    aiChoose: aiChoose, aiDestroy: aiDestroy, aiAnchor: aiAnchor, isTrump: isTrump, isClover: isClover
+    aiChoose: aiChoose, aiDestroy: aiDestroy, aiAnchor: aiAnchor, aiFurtif: aiFurtif, isTrump: isTrump, isClover: isClover
   };
 });
 
@@ -919,8 +942,7 @@ td.lead, th.lead { color: var(--fg); }
     shield: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2.5l8 3v6.5c0 5-3.5 8-8 9.5C7.500 20 4 17 4 12V5.500z"/><path d="M13 3.500L10.500 9l3.500 3.500L11 20"/></svg>',
     right: '<svg class="badge wide" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.500 9h10V5l9 7-9 7v-4h-10z"/></svg>',
     left: '<svg class="badge wide" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M21.500 9h-10V5l-9 7 9 7v-4h10z"/></svg>',
-    plus: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.500" stroke="#d1303a" stroke-width="1.8"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="2.6"/></svg>',
-    no: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.500" stroke="#d1303a" stroke-width="1.8"/><path d="M5.500 18.500L18.500 5.500" stroke="#d1303a" stroke-width="1.8"/></svg>'
+    plus: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.500" stroke="#d1303a" stroke-width="1.8"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="2.6"/></svg>'
   };
 
   // ---------- état ----------
@@ -959,7 +981,7 @@ td.lead, th.lead { color: var(--fg); }
     o = o || {};
     var m = A.META[c.deck];
     var badge = c.power === 'ghost' ? BADGE.ghost : c.power === 'destroy' ? BADGE.shield :
-      c.power === 'copy' ? (c.dir === 'R' ? BADGE.right : BADGE.left) : c.power === 'balance' ? (c.alt ? BADGE.no : BADGE.plus) : '';
+      c.power === 'copy' ? (c.dir === 'R' ? BADGE.right : BADGE.left) : c.power === 'balance' ? BADGE.plus : '';
     var cls = 'card' + (badge ? ' hb' : '') + (o.cls ? ' ' + o.cls : '');
     var st = '--deck:' + m.color + (o.cw ? ';--cw:' + o.cw : '');
     var body, extra = '';
@@ -1025,8 +1047,8 @@ td.lead, th.lead { color: var(--fg); }
           return '<button type="button" class="chipbtn" id="pool-' + id + '" data-act="pooltoggle" data-id="' + id + '" aria-pressed="' + !!c.pool[id] + '" style="--deck:' + A.META[id].color + '"><i></i>' + esc(A.META[id].name) + '</button>';
         }).join('') + '</div>' +
         '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-act="poolset" data-set="all">Tous</button>' +
-        '<button type="button" class="btn sm" data-act="poolset" data-set="base">Les 9 de base</button>' +
-        '<button type="button" class="btn sm" data-act="poolset" data-set="extra">Les 5 complémentaires</button></div>' +
+        '<button type="button" class="btn sm" data-act="poolset" data-set="base">Les ' + A.BASE_DECKS.length + ' de base</button>' +
+        '<button type="button" class="btn sm" data-act="poolset" data-set="extra">Les ' + A.EXTRA_DECKS.length + ' complémentaires</button></div>' +
         '<p class="poolmsg' + (poolOk ? '' : ' bad') + '" role="status">' + pl.length + ' deck' + (pl.length > 1 ? 's' : '') + ' dans le tirage.' +
         (poolOk ? ' Chaque joueur en reçoit un, et les decks tournent ensuite.' : ' Il en faut au moins ' + c.n + ' pour ' + c.n + ' joueurs.') + '</p>';
     }
@@ -1076,6 +1098,7 @@ td.lead, th.lead { color: var(--fg); }
     if (deck === 'destructeur') return line('Destructeurs en main : ' + countHand(g, s, function (c) { return c.power === 'destroy'; }));
     if (deck === 'copieur') return line('Copie un voisin, plus 1');
     if (deck === 'equilibriste') return line('Six ⊕ en main : ' + countHand(g, s, function (c) { return c.power === 'balance'; }));
+    if (deck === 'furtif') return line('Choisit qui ouvre le pli suivant quand il gagne');
     if (deck === 'ancre') return line(r.anchored[s] ? 'Carte laissée en place : ' + r.anchored[s].label : 'Peut laisser sa carte en place, contre une défausse');
     return '';
   }
@@ -1132,9 +1155,11 @@ td.lead, th.lead { color: var(--fg); }
     if (res) {
       if (ui.wait === 'anchor') return esc(g.names[res.winner]) + ' remporte le pli. Laisser votre carte en place pour le pli suivant, en défaussant une carte de votre main ?';
       if (ui.wait === 'discard') return 'Choisissez la carte de votre main à défausser.';
+      if (ui.wait === 'leader') return 'Vous remportez le pli. Choisissez qui joue en premier au pli suivant.';
       if (res.void) return 'Pli fantôme : il est ignoré, les cartes sont écartées. ' + esc(g.names[res.leader]) + ' relance.';
       var t = esc(g.names[res.winner]) + ' remporte le pli.';
       if (res.anchorChoice) t += ' ' + esc(g.names[res.anchorSeat]) + ' laisse sa carte en place et défausse une carte.';
+      if (res.nextLeader != null && res.chooserSeat >= 0) t += ' ' + esc(g.names[res.chooserSeat]) + ' désigne ' + (res.nextLeader === res.chooserSeat ? 'lui-même' : esc(g.names[res.nextLeader])) + ' pour ouvrir le pli suivant.';
       return t;
     }
     if (r.plays.length === g.n) return 'Pli complet…';
@@ -1188,6 +1213,10 @@ td.lead, th.lead { color: var(--fg); }
       actions = '<div class="row center"><button type="button" class="btn primary" data-act="nodestroy" id="act-first">Jouer sans rien détruire</button><button type="button" class="btn" data-act="cancelTarget">Changer de carte</button></div>';
     } else if (ui.wait === 'anchor') {
       actions = '<div class="row center"><button type="button" class="btn primary" data-act="anchorYes" id="act-first">Laisser ma carte en place</button><button type="button" class="btn" data-act="anchorNo">Ne pas la laisser</button></div>';
+    } else if (ui.wait === 'leader') {
+      actions = '<div class="row center">' + g.names.map(function (nm, k) {
+        return '<button type="button" class="btn' + (k === h ? ' primary' : '') + '"' + (k === 0 ? ' id="act-first"' : '') + ' data-act="leader" data-seat="' + k + '">' + esc(nm) + '</button>';
+      }).join('') + '</div>';
     } else if (ui.wait === 'discard') {
       actions = '<div class="row center"><button type="button" class="btn" data-act="anchorBack" id="act-first">Annuler</button></div>';
     }
@@ -1277,9 +1306,9 @@ td.lead, th.lead { color: var(--fg); }
     }, ms);
   }
 
-  function conclude(choice, discardId) {
+  function conclude(dec) {
     var g = ui.g;
-    var res = A.finishTrick(g, choice, discardId);
+    var res = A.finishTrick(g, dec.anchor, dec.discard, dec.leader);
     ui.shown = null; ui.wait = null;
     if (res.roundOver) endRound();
     else { render(); step(); }
@@ -1292,11 +1321,20 @@ td.lead, th.lead { color: var(--fg); }
       later(d.hold, function () {
         var prev = A.previewTrick(g);
         ui.shown = prev;
+        var dec = { anchor: false, discard: null, leader: null };
+        ui.dec = dec;
+        if (prev.anchorSeat >= 0 && prev.anchorSeat !== g.human) {
+          var a = A.aiAnchor(g, prev.anchorSeat, prev);
+          dec.anchor = a.anchor; dec.discard = a.discard; prev.anchorChoice = a.anchor;
+        }
+        if (prev.chooserSeat >= 0 && prev.chooserSeat !== g.human) {
+          dec.leader = A.aiFurtif(g, prev.chooserSeat);
+          prev.nextLeader = dec.leader;
+        }
         if (prev.anchorSeat === g.human) { ui.wait = 'anchor'; render('act-first'); return; }
-        var dec = null;
-        if (prev.anchorSeat >= 0) { dec = A.aiAnchor(g, prev.anchorSeat, prev); prev.anchorChoice = dec.anchor; }
+        if (prev.chooserSeat === g.human) { ui.wait = 'leader'; render('act-first'); return; }
         render();
-        later(d.clear, function () { conclude(!!(dec && dec.anchor), dec && dec.discard); });
+        later(d.clear, function () { conclude(dec); });
       });
       return;
     }
@@ -1337,9 +1375,20 @@ td.lead, th.lead { color: var(--fg); }
   function answerAnchor(yes, discardId) {
     if (!ui.shown || (ui.wait !== 'anchor' && ui.wait !== 'discard')) return;
     ui.shown.anchorChoice = yes;
+    ui.dec.anchor = yes; ui.dec.discard = discardId;
     ui.wait = null;
     render();
-    later(delays().hold, function () { conclude(yes, discardId); });
+    var dec = ui.dec;
+    later(delays().hold, function () { conclude(dec); });
+  }
+  function answerLeader(seat) {
+    if (!ui.shown || ui.wait !== 'leader') return;
+    ui.shown.nextLeader = seat;
+    ui.dec.leader = seat;
+    ui.wait = null;
+    render();
+    var dec = ui.dec;
+    later(delays().hold, function () { conclude(dec); });
   }
 
   function startGame() {
@@ -1424,6 +1473,7 @@ td.lead, th.lead { color: var(--fg); }
       case 'anchorBack': ui.wait = 'anchor'; render('act-first'); break;
       case 'anchorNo': answerAnchor(false); break;
       case 'discard': answerAnchor(true, t.getAttribute('data-id')); break;
+      case 'leader': answerLeader(+t.getAttribute('data-seat')); break;
     }
   });
 

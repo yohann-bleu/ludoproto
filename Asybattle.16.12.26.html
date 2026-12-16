@@ -1,0 +1,1474 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Asybattle</title>
+<meta name="claude:search" content="Jeu de plis jouable seul contre des IA : chaque joueur démarre avec un deck asymétrique de 12 cartes (bras droit, justicier, maître, fou, parieur, chanceux, stratège, saboteur, Atout) et les decks tournent à chaque manche. On choisit son deck, joue ses cartes pli après pli et marque des points par pli et par objectif. Cartes blanches sur table neutre, thème clair ou sombre. Aussi appelé trick-taking game ou prototype de jeu de cartes.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Disposition : plateau en deux colonnes (table + score), cartes blanches de format 5:7 comme sur la planche, bande de couleur par deck. */
+:root {
+  --bg: #e8ebf0; --surface: #ffffff; --surface2: #f0f2f6; --fg: #11151d; --muted: #576073; --line: #cbd1db;
+  --card: #ffffff; --card-ink: #10131a; --card-line: #1b202c; --suit-red: #c8323c;
+  --ok: #14804f; --bad: #c0392b;
+  --f-display: 'Bricolage Grotesque', 'Arial Black', system-ui, sans-serif;
+  --f-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow: 0 12px 28px -20px rgba(10, 20, 40, .5);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1219; --surface: #181d27; --surface2: #202734; --fg: #eef1f7; --muted: #9aa5b8; --line: #2d3646;
+    --card: #f5f6f9; --card-ink: #10131a; --card-line: #0b0d12; --suit-red: #d6404b;
+    --ok: #3fbf86; --bad: #ef6a5a; --shadow: 0 12px 28px -20px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1219; --surface: #181d27; --surface2: #202734; --fg: #eef1f7; --muted: #9aa5b8; --line: #2d3646;
+  --card: #f5f6f9; --card-ink: #10131a; --card-line: #0b0d12; --suit-red: #d6404b;
+  --ok: #3fbf86; --bad: #ef6a5a; --shadow: 0 12px 28px -20px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -.01em; }
+p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.wrap {
+  max-width: 1120px; margin: 0 auto; padding-block: 18px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- boutons & champs ---------- */
+.btn {
+  font-weight: 600; font-size: 14px; padding: 9px 15px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--fg); min-height: 40px;
+}
+.btn:hover { border-color: var(--fg); }
+.btn.sm { padding: 6px 11px; min-height: 34px; font-size: 13px; }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.inp {
+  width: 100%; min-width: 0; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--surface2); min-height: 40px;
+}
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+.panel > h2 { font-size: 19px; margin-bottom: 12px; }
+.muted { color: var(--muted); }
+
+/* ---------- cartes ---------- */
+.card {
+  --cw: 64px;
+  width: var(--cw); aspect-ratio: 5 / 7; flex: none; position: relative; overflow: hidden;
+  display: grid; place-items: center; padding: 0;
+  border-radius: calc(var(--cw) * .15); background: var(--card); color: var(--card-ink);
+  border: max(1px, calc(var(--cw) * .025)) solid var(--card-line);
+  font-family: var(--f-display); font-weight: 800; font-size: calc(var(--cw) * .5); line-height: 1;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .15), 0 8px 14px -10px rgba(0, 0, 0, .55);
+  text-align: center;
+}
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: calc(var(--cw) * .075); background: var(--deck); }
+.card .num { letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.card .num.dim { opacity: .28; }
+.card .ico { width: 72%; height: auto; display: block; }
+.card .mk { position: absolute; font-size: calc(var(--cw) * .21); font-weight: 700; line-height: 1; }
+.card .mk.tl { top: calc(var(--cw) * .13); left: calc(var(--cw) * .09); }
+.card .mk.br { bottom: calc(var(--cw) * .07); right: calc(var(--cw) * .09); }
+.card .mk.red { color: var(--suit-red); }
+.card .arr { position: absolute; right: calc(var(--cw) * .07); font-size: calc(var(--cw) * .17); font-weight: 600; font-family: var(--f-body); }
+.card .arr.ur { top: calc(var(--cw) * .13); }
+.card .arr.dr { bottom: calc(var(--cw) * .07); }
+.card .badge { position: absolute; top: calc(var(--cw) * .11); left: 50%; transform: translateX(-50%); width: calc(var(--cw) * .3); height: auto; color: var(--card-ink); }
+.card .badge.wide { width: calc(var(--cw) * .5); top: calc(var(--cw) * .13); }
+.card.hb { padding-top: calc(var(--cw) * .22); }
+.card .num.sm { font-size: calc(var(--cw) * .3); letter-spacing: -.02em; }
+.card.ghost { background: transparent; border: 2px dashed var(--line); box-shadow: none; }
+.card.ghost::before { display: none; }
+button.card { cursor: default; }
+button.card.playable { cursor: pointer; transition: transform .12s ease; }
+button.card.playable:hover { transform: translateY(-6px); }
+button.card.blocked { opacity: .35; cursor: not-allowed; }
+
+/* ---------- accueil ---------- */
+.hero { display: grid; gap: 10px; margin-bottom: 18px; }
+.hero h1 { font-size: clamp(38px, 9vw, 68px); font-weight: 800; line-height: .95; }
+.lede { color: var(--muted); max-width: 62ch; }
+.how { margin: 0 0 18px; padding-left: 20px; display: grid; gap: 6px; max-width: 70ch; color: var(--muted); }
+.how b { color: var(--fg); }
+.setup-grid { display: grid; gap: 16px; }
+.seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.segs { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-bottom: 14px; }
+.segwrap { display: grid; gap: 6px; min-width: 0; }
+.lbl { font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.seg .btn { min-width: 44px; }
+.seats { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.seatrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; align-items: center;
+  padding: 11px 12px; border: 1px solid var(--line); border-left: 6px solid var(--deck); border-radius: 12px; background: var(--surface2);
+}
+.seatrule { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+details.adv summary { cursor: pointer; font-family: var(--f-display); font-weight: 700; font-size: 19px; }
+details.adv[open] summary { margin-bottom: 14px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 16px; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.field span { color: var(--fg); font-weight: 600; font-size: 13px; }
+.field.check { grid-template-columns: auto 1fr; align-items: start; gap: 8px; }
+.field.check input { margin-top: 3px; width: 18px; height: 18px; }
+.sub { font-family: var(--f-display); font-weight: 700; font-size: 15px; margin: 16px 0 8px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.foot { margin-top: 26px; color: var(--muted); font-size: 12.5px; }
+
+/* ---------- partie ---------- */
+.topbar { display: flex; gap: 10px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; }
+.status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.brand { font-size: 24px; font-weight: 800; margin-right: 6px; }
+.chip { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+.chip .red { color: var(--suit-red); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+.board { display: grid; gap: 14px; min-width: 0; }
+.seatstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+.seat {
+  min-width: 0; background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--deck);
+  border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; align-content: start;
+}
+.seat.turn { outline: 3px solid var(--fg); outline-offset: 1px; }
+.seat header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.seat header strong { font-family: var(--f-display); font-size: 16px; }
+.seat .deckname { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.seat .meta { font-size: 12.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.obj { font-size: 12.5px; color: var(--muted); }
+.obj.ok { color: var(--ok); font-weight: 600; }
+.mini { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.mini .card { --cw: 26px; border-radius: 4px; box-shadow: none; }
+.mini .card .mk, .mini .card .arr { display: none; }
+
+.trick { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 16px 12px; display: flex; flex-wrap: wrap; gap: 14px 16px; justify-content: center; min-height: 168px; }
+.slot { display: grid; gap: 6px; justify-items: center; align-content: start; min-width: 0; }
+.slot .who { font-size: 12.5px; font-weight: 600; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot .card { --cw: clamp(56px, 15vw, 84px); }
+.slot.win .card { outline: 3px solid var(--fg); outline-offset: 3px; }
+.slot .won { font-size: 12px; font-weight: 700; min-height: 16px; text-align: center; }
+.slot .val { font-size: 12px; color: var(--muted); min-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.slot.gone .card { opacity: .38; filter: grayscale(1); }
+.slot.turn .card.ghost { border-color: var(--fg); }
+.slot .who { text-align: center; }
+.row.center { justify-content: center; }
+button.card.picked { outline: 3px solid var(--fg); outline-offset: 2px; }
+.trick button.card.playable { outline: 2px dashed var(--bad); outline-offset: 3px; }
+.msg { font-weight: 600; text-align: center; min-height: 24px; }
+
+.mine { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--deck); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.mine h2 { font-size: 18px; }
+.mine .rule { font-size: 13px; color: var(--muted); max-width: 80ch; }
+.hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding-top: 6px; }
+.hand .card { --cw: clamp(46px, 11.5vw, 72px); }
+
+.score { padding: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-weight: 600; font-size: 12.5px; color: var(--muted); }
+td small { display: block; font-size: 11px; color: var(--muted); }
+tfoot th, tfoot td { font-weight: 800; border-bottom: 0; font-size: 15px; }
+td.lead, th.lead { color: var(--fg); }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 20; background: rgba(8, 11, 18, .6); display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.modal { background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 18px; padding: 20px; width: min(760px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 14px; }
+.modal.wide { width: min(980px, 100%); }
+.modal h2 { font-size: 24px; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+.deckrow { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.deckrow:first-of-type { border-top: 0; }
+.deckrow h3 { font-size: 17px; display: flex; gap: 8px; align-items: center; }
+.deckrow h3::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--deck); }
+.deckrow p { font-size: 13.5px; color: var(--muted); max-width: 80ch; }
+.deckrow .cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.deckrow .card { --cw: 46px; }
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rank li { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); }
+.rank .pos { font-family: var(--f-display); font-weight: 800; font-size: 22px; }
+.rank .pts { font-family: var(--f-display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; }
+.rank small { grid-column: 2 / -1; color: var(--muted); }
+
+.roll { margin: 0; color: var(--muted); font-size: 14px; align-self: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chipbtn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 9px; border-radius: 99px; min-height: 36px;
+  border: 1px solid var(--line); background: var(--surface2); font-size: 13.5px; font-weight: 500; color: var(--muted);
+}
+.chipbtn i { width: 12px; height: 12px; border-radius: 4px; background: var(--deck); opacity: .35; flex: none; }
+.chipbtn[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); font-weight: 600; }
+.chipbtn[aria-pressed="true"] i { opacity: 1; }
+.poolmsg { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+.poolmsg.bad { color: var(--bad); font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .seatrow { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.card.playable { transition: none; }
+  button.card.playable:hover { transform: none; }
+}
+
+</style>
+<div id="app"></div>
+<script>
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Asy = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var TRICKS = 12;
+  var SUITS = ['S', 'H', 'D', 'C'];
+  var SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
+  var SUIT_NAME = { S: 'Pique', H: 'Cœur', D: 'Carreau', C: 'Trèfle' };
+
+  var BASE_DECKS = ['bras', 'justicier', 'maitre', 'fou', 'parieur', 'chanceux', 'stratege', 'saboteur', 'atout'];
+  var EXTRA_DECKS = ['fantome', 'destructeur', 'copieur', 'equilibriste', 'ancre'];
+  var DECK_ORDER = BASE_DECKS.concat(EXTRA_DECKS);
+  var META = {
+    bras:         { name: 'Le bras droit',  short: 'Bras droit',  color: '#3a78ee' },
+    justicier:    { name: 'Le justicier',   short: 'Justicier',   color: '#8566d9' },
+    maitre:       { name: 'Le maître',      short: 'Maître',      color: '#cf9a1e' },
+    fou:          { name: 'Le fou',         short: 'Fou',         color: '#dd4f8b' },
+    parieur:      { name: 'Le parieur',     short: 'Parieur',     color: '#78a31a' },
+    chanceux:     { name: 'Le chanceux',    short: 'Chanceux',    color: '#23a164' },
+    stratege:     { name: 'Le stratège',    short: 'Stratège',    color: '#1f9fb0' },
+    saboteur:     { name: 'Le saboteur',    short: 'Saboteur',    color: '#d54343' },
+    atout:        { name: "L'Atout",        short: 'Atout',       color: '#6b7586' },
+    fantome:      { name: 'Le fantôme',     short: 'Fantôme',     color: '#5b5fc7' },
+    destructeur:  { name: 'Le destructeur', short: 'Destructeur', color: '#e8741c' },
+    copieur:      { name: 'Le copieur',     short: 'Copieur',     color: '#a6603a' },
+    equilibriste: { name: "L'équilibriste", short: 'Équilibriste', color: '#b13fb1' },
+    ancre:        { name: "L'ancré",        short: 'Ancré',       color: '#34506b' }
+  };
+
+  var DEFAULTS = {
+    justiceCount: 0, // 0 = nombre de joueurs - 1
+    bonus: { justicier: 20, chanceux: 20, saboteur: 20 },
+    trickPts: {
+      bras: 3, justicier: 3, maitre: 3, fou: 5, parieur: 6, chanceux: 3, stratege: 7, saboteur: 1, atout: 2,
+      fantome: 5, destructeur: 3, copieur: 5, equilibriste: 3, ancre: 2
+    },
+    atoutMode: 'suit', // 'suit' : une couleur d'atout tirée à chaque manche ; 'all' : toutes les cartes de l'Atout sont atout
+    atoutCloverCounts: false,
+    aiSamples: 24
+  };
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function defaults() { return clone(DEFAULTS); }
+  function mergeSettings(s) {
+    var d = defaults();
+    if (!s) return d;
+    Object.keys(s).forEach(function (k) {
+      if (s[k] && typeof s[k] === 'object') Object.keys(s[k]).forEach(function (j) { d[k][j] = s[k][j]; });
+      else d[k] = s[k];
+    });
+    return d;
+  }
+
+  // ---------- decks ----------
+  function mk(deck, i, p) {
+    var c = { id: deck + '-' + i, deck: deck, i: i, v: 0, num: null, label: '', kind: 'num' };
+    for (var k in p) c[k] = p[k];
+    return c;
+  }
+  function num(deck, i, v, extra) {
+    var p = { v: v, num: v, label: String(v) };
+    if (extra) for (var k in extra) p[k] = extra[k];
+    return mk(deck, i, p);
+  }
+
+  var STRAT_NEXT = { 1: [9, 8], 2: [7, 6], 3: [5, 4], 4: [2, 9], 5: [8, 0], 6: [6, 7], 7: [0, 5], 8: [2, 3], 9: [4, 1], 0: [3, 1] };
+
+  function buildDeck(id, settings, n) {
+    var c = [], i;
+    var set = settings || DEFAULTS;
+    switch (id) {
+      case 'bras':
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0].forEach(function (v, k) { c.push(num(id, k, v)); });
+        break;
+      case 'maitre':
+        for (i = 1; i <= 12; i++) c.push(num(id, i - 1, i));
+        break;
+      case 'fou':
+        for (i = 0; i < 12; i++) c.push(num(id, i, [6, 5, 0][i % 3]));
+        break;
+      case 'parieur':
+        [1, 8, 8, 1, 0, 9, 9, 0, 0, 0, 0, 1].forEach(function (v, k) { c.push(num(id, k, v)); });
+        break;
+      case 'chanceux':
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11].forEach(function (v, k) {
+          c.push(num(id, k, v, { clover: [2, 4, 6, 8, 0].indexOf(v) >= 0 }));
+        });
+        break;
+      case 'saboteur':
+        [5, 5, 0, 'B', 'B', 'B', 'B', 'B', 7, 7, 12, 12].forEach(function (v, k) {
+          if (v === 'B') c.push(mk(id, k, { kind: 'bomb', v: 0 }));
+          else c.push(num(id, k, v));
+        });
+        break;
+      case 'justicier':
+        var jc = set.justiceCount > 0 ? set.justiceCount : Math.max(1, (n || 4) - 1);
+        jc = Math.min(12, jc);
+        for (i = 0; i < 12; i++) {
+          if (i < jc) c.push(mk(id, i, { kind: 'justice', v: 0 }));
+          else { var bv = (i - jc) % 2 === 0 ? 6 : 5; c.push(num(id, i, bv)); }
+        }
+        break;
+      case 'stratege':
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach(function (v, k) { c.push(num(id, k, v, { next: STRAT_NEXT[v] })); });
+        c.push(mk(id, 10, { v: 0, label: '0', dim: true }));
+        c.push(mk(id, 11, { v: 0, label: '0', dim: true }));
+        break;
+      case 'atout':
+        [[0, 'S'], [12, 'S'], [1, 'H'], [11, 'H'], [2, 'D'], [10, 'D'], [3, 'C'], [9, 'C'], [4, 'S'], [5, 'H'], [6, 'D'], [7, 'C']]
+          .forEach(function (p, k) { c.push(num(id, k, p[0], { suit: p[1] })); });
+        break;
+      case 'fantome':
+        [0, 11, 10, 7, 8, 5, 0, 4, 2, 1, 0, 0].forEach(function (v, k) {
+          c.push(num(id, k, v, [0, 6, 10].indexOf(k) >= 0 ? { power: 'ghost' } : null));
+        });
+        break;
+      case 'destructeur':
+        [6, 6, 7, 7, 5, 5, 8, 8, 9, 9, 1, 1].forEach(function (v, k) {
+          c.push(num(id, k, v, k < 4 ? { power: 'destroy' } : null));
+        });
+        break;
+      case 'copieur':
+        for (i = 0; i < 8; i++) c.push(mk(id, i, { kind: 'copy', power: 'copy', dir: i < 4 ? 'R' : 'L', v: 0, nominal: 5, label: 'X+1' }));
+        [6, 5, 4, 3].forEach(function (v, k) { c.push(num(id, 8 + k, v)); });
+        break;
+      case 'equilibriste':
+        [6, 6, 6, 6, 6, 2, 3, 11, 9, 7, 5, 0].forEach(function (v, k) {
+          c.push(num(id, k, v, k < 5 ? { power: 'balance', alt: k === 4 } : null));
+        });
+        break;
+      case 'ancre':
+        [6, 6, 7, 7, 5, 5, 8, 8, 9, 9, 1, 1].forEach(function (v, k) { c.push(num(id, k, v)); });
+        break;
+    }
+    return c;
+  }
+
+  function rulesText(id, set, n) {
+    var tp = set.trickPts, b = set.bonus;
+    var jc = set.justiceCount > 0 ? set.justiceCount : Math.max(1, (n || 4) - 1);
+    switch (id) {
+      case 'bras': return 'Cartes de 0 à 11. Chaque pli rapporte ' + tp.bras + ' points. En cas d’égalité, il l’emporte seul.';
+      case 'justicier': return 'Ses ' + jc + ' cartes justice valent 0, les autres valent 5 ou 6. Il marque ' + b.justicier + ' points si chaque autre joueur remporte au moins une carte justice dans ses plis.' + ' Pli : ' + tp.justicier + ' points.';
+      case 'maitre': return 'Cartes de 1 à 12, le deck standard. Chaque pli rapporte ' + tp.maitre + ' points.';
+      case 'fou': return 'Quatre 6, quatre 5 et quatre 0. Chaque pli rapporte ' + tp.fou + ' points.';
+      case 'parieur': return 'Quatre cartes fortes (8, 8, 9, 9), le reste est faible. Chaque pli rapporte ' + tp.parieur + ' points.';
+      case 'chanceux': return 'Cartes de 0 à 11, dont cinq portent un trèfle. Il marque ' + b.chanceux + ' points s’il a remporté au moins 2 cartes trèfle. Pli : ' + tp.chanceux + ' point(s).';
+      case 'stratege': return 'Chaque carte annonce deux cartes (↗ et ↘) : la suivante doit être l’une des deux. Si elles sont déjà jouées, il choisit librement. Pli : ' + tp.stratege + ' points.';
+      case 'saboteur': return 'Cinq bombes de valeur 0. Il marque ' + b.saboteur + ' points si un joueur remporte 3 bombes dans ses plis. Pli : ' + tp.saboteur + ' point(s).';
+      case 'atout': return set.atoutMode === 'all'
+        ? 'Toutes ses cartes sont atout et battent les autres decks. Pli : ' + tp.atout + ' points.'
+        : 'Chaque manche, une couleur d’atout est tirée : ses trois cartes de cette couleur battent toutes les cartes sans atout. Pli : ' + tp.atout + ' points.';
+      case 'fantome': return 'Trois cartes fantôme (valeur 0). Si une carte fantôme est jouée, le pli est ignoré : personne ne le remporte, les cartes sont écartées et le même joueur relance. Pli : ' + tp.fantome + ' points.';
+      case 'destructeur': return 'Quand il joue l’un de ses quatre destructeurs (6, 6, 7, 7), il peut retirer de la manche une autre carte déjà jouée dans le pli en cours. Pli : ' + tp.destructeur + ' points.';
+      case 'copieur': return 'Ses huit cartes X+1 valent la carte du joueur de droite (flèche →) ou de gauche (flèche ←), plus 1. Les places sont celles de la table, en cercle. Si le voisin n’a plus de carte dans le pli, X vaut 0. Pli : ' + tp.copieur + ' points.';
+      case 'equilibriste': return 'Quand il joue l’un de ses cinq 6 (⊕ ou ⊘), la valeur la plus haute des autres cartes du pli est ignorée. Pli : ' + tp.equilibriste + ' points.';
+      case 'ancre': return 'Après un pli, il peut laisser sa carte en place : elle compte à nouveau au pli suivant. En échange, il défausse une carte de sa main à la place d’en jouer une. Pas après le dernier pli. Pli : ' + tp.ancre + ' points.';
+    }
+    return '';
+  }
+
+  // ---------- partie ----------
+  function newGame(cfg) {
+    var n = cfg.decks.length;
+    return {
+      n: n,
+      names: cfg.names.slice(0, n),
+      seatDecks: cfg.decks.slice(),
+      human: cfg.human == null ? 0 : cfg.human,
+      settings: mergeSettings(cfg.settings),
+      round: -1,
+      totals: new Array(n).fill(0),
+      history: [],
+      cur: null
+    };
+  }
+
+  function startRound(g) {
+    g.round++;
+    var n = g.n, r = {
+      deckOf: [], hands: [], piles: [], tricks: new Array(n).fill(0), last: new Array(n).fill(null),
+      plays: [], leader: g.round % n, turn: g.round % n, trickNo: 0, anchored: {}, discard: [],
+      trump: SUITS[Math.floor(Math.random() * 4)], lastTrick: null, aiMemo: {}
+    };
+    for (var s = 0; s < n; s++) {
+      r.deckOf[s] = g.seatDecks[(s + g.round) % n];
+      r.hands[s] = buildDeck(r.deckOf[s], g.settings, n);
+      r.piles[s] = [];
+    }
+    g.cur = r;
+    return r;
+  }
+
+  function legalCards(g, seat) {
+    var r = g.cur, hand = r.hands[seat], last = r.last[seat];
+    if (last && last.next) {
+      var allowed = hand.filter(function (c) { return c.num != null && last.next.indexOf(c.num) >= 0; });
+      if (allowed.length) return allowed;
+    }
+    return hand.slice();
+  }
+
+  function isTrump(g, card) {
+    if (!card.suit) return false;
+    return g.settings.atoutMode === 'all' || card.suit === g.cur.trump;
+  }
+  function isClover(g, card) {
+    return !!card.clover || (g.settings.atoutCloverCounts && card.suit === 'C');
+  }
+
+  // ---------- résolution d'un pli ----------
+  function clonePlay(p) { return { seat: p.seat, card: p.card, destroyed: !!p.destroyed, anchored: !!p.anchored }; }
+
+  function copySource(g, plays, i) {
+    var p = plays[i];
+    if (p.card.power !== 'copy') return -1;
+    var nb = (p.seat + (p.card.dir === 'R' ? 1 : g.n - 1)) % g.n;
+    for (var j = 0; j < plays.length; j++) {
+      if (plays[j].seat === nb && !plays[j].destroyed && plays[j].card.power !== 'copy') return j;
+    }
+    return -1;
+  }
+
+  // plays : cartes du pli dans l'ordre de jeu. Fonctionne aussi sur un pli incomplet.
+  function resolvePlays(g, plays) {
+    var vals = [], ignored = [], copyFrom = [], i, j;
+    var res = { void: false, winIdx: -1, winner: -1, vals: vals, ignored: ignored, copyFrom: copyFrom };
+    function live(k) { return !plays[k].destroyed; }
+    for (i = 0; i < plays.length; i++) {
+      vals[i] = plays[i].card.v;
+      copyFrom[i] = -1;
+      if (plays[i].card.power === 'copy') {
+        j = copySource(g, plays, i);
+        copyFrom[i] = j;
+        vals[i] = (j >= 0 ? plays[j].card.v : 0) + 1;
+      }
+    }
+    for (i = 0; i < plays.length; i++) {
+      if (live(i) && plays[i].card.power === 'ghost') { res.void = true; return res; }
+    }
+    function key(k) { return (isTrump(g, plays[k].card) ? 1000 : 0) + vals[k]; }
+    for (i = 0; i < plays.length; i++) {
+      if (!live(i) || plays[i].card.power !== 'balance') continue;
+      var best = -1;
+      for (j = 0; j < plays.length; j++) if (j !== i && live(j)) best = Math.max(best, key(j));
+      if (best >= 0) for (j = 0; j < plays.length; j++) if (j !== i && live(j) && key(j) === best && ignored.indexOf(j) < 0) ignored.push(j);
+    }
+    var maxK = -1, win = -1;
+    for (i = 0; i < plays.length; i++) {
+      if (!live(i) || ignored.indexOf(i) >= 0) continue;
+      var k = key(i);
+      if (k > maxK) { maxK = k; win = i; }
+      else if (k === maxK && plays[i].card.deck === 'bras' && plays[win].card.deck !== 'bras') win = i;
+    }
+    res.winIdx = win;
+    res.winner = win >= 0 ? plays[win].seat : -1;
+    return res;
+  }
+
+  // Place les cartes laissées en place par l'ancré quand son tour arrive.
+  function advance(g) {
+    var r = g.cur;
+    while (r.plays.length < g.n && r.anchored[r.turn]) {
+      var s = r.turn;
+      r.plays.push({ seat: s, card: r.anchored[s], destroyed: false, anchored: true });
+      r.anchored[s] = null;
+      r.turn = (s + 1) % g.n;
+    }
+  }
+
+  function destroyTargets(g) {
+    var out = [];
+    g.cur.plays.forEach(function (p, i) { if (!p.destroyed) out.push(i); });
+    return out;
+  }
+
+  function playCard(g, seat, cardId, destroyIdx) {
+    var r = g.cur;
+    if (r.turn !== seat || r.plays.length >= g.n) return null;
+    var card = legalCards(g, seat).filter(function (c) { return c.id === cardId; })[0];
+    if (!card) return null;
+    var target = null;
+    if (destroyIdx != null && destroyIdx >= 0) {
+      if (card.power !== 'destroy') return null;
+      target = r.plays[destroyIdx];
+      if (!target || target.destroyed) return null;
+    }
+    r.hands[seat] = r.hands[seat].filter(function (c) { return c !== card; });
+    if (target) target.destroyed = true;
+    r.plays.push({ seat: seat, card: card, destroyed: false, anchored: false });
+    r.last[seat] = card;
+    r.turn = (seat + 1) % g.n;
+    advance(g);
+    return { complete: r.plays.length === g.n, destroyed: !!target };
+  }
+
+  function previewTrick(g) {
+    var r = g.cur, res = resolvePlays(g, r.plays);
+    res.plays = r.plays.map(clonePlay);
+    res.trickNo = r.trickNo;
+    res.leader = r.leader;
+    res.roundOver = r.trickNo + 1 >= TRICKS;
+    res.anchorSeat = -1;
+    if (!res.void && !res.roundOver) {
+      res.plays.forEach(function (p) {
+        if (!p.destroyed && r.deckOf[p.seat] === 'ancre' && r.hands[p.seat].length > 0) res.anchorSeat = p.seat;
+      });
+    }
+    return res;
+  }
+
+  function weakestCard(g, hand) {
+    var best = null, bs = Infinity;
+    hand.forEach(function (c) {
+      var sc = strength(g, c) + (c.kind === 'justice' || c.kind === 'bomb' ? 0.5 : 0) + Math.random() * 0.01;
+      if (sc < bs) { bs = sc; best = c; }
+    });
+    return best;
+  }
+
+  function finishTrick(g, anchor, discardId) {
+    var r = g.cur, res = previewTrick(g);
+    res.anchorChoice = !!(anchor && res.anchorSeat >= 0);
+    if (res.anchorChoice) {
+      var hand = r.hands[res.anchorSeat];
+      var dc = hand.filter(function (c) { return c.id === discardId; })[0] || weakestCard(g, hand);
+      r.hands[res.anchorSeat] = hand.filter(function (c) { return c !== dc; });
+      r.discard.push(dc);
+      res.discarded = dc;
+    }
+    r.plays.forEach(function (p) {
+      if (p.destroyed || res.void) { r.discard.push(p.card); return; }
+      if (res.anchorChoice && p.seat === res.anchorSeat) { r.anchored[p.seat] = p.card; return; }
+      r.piles[res.winner].push({ card: p.card, from: p.seat });
+    });
+    if (!res.void) { r.tricks[res.winner]++; r.leader = res.winner; }
+    r.lastTrick = res;
+    r.plays = [];
+    r.trickNo++;
+    r.turn = r.leader;
+    if (!res.roundOver) advance(g);
+    return res;
+  }
+
+  // ---------- objectifs ----------
+  function bombsBySeat(g) {
+    return g.cur.piles.map(function (p) { return p.filter(function (x) { return x.card.kind === 'bomb'; }).length; });
+  }
+
+  function evalObjective(g, seat) {
+    var r = g.cur, deck = r.deckOf[seat], b = g.settings.bonus, s;
+    if (deck === 'justicier') {
+      var others = [], served = [];
+      for (s = 0; s < g.n; s++) if (s !== seat) {
+        others.push(s);
+        if (r.piles[s].some(function (x) { return x.card.kind === 'justice'; })) served.push(s);
+      }
+      return { has: true, points: b.justicier, achieved: others.length > 0 && served.length === others.length,
+        text: 'Justice remportée par ' + served.length + ' joueur(s) sur ' + others.length, served: served };
+    }
+    if (deck === 'chanceux') {
+      var cnt = r.piles[seat].filter(function (x) { return isClover(g, x.card); }).length;
+      return { has: true, points: b.chanceux, achieved: cnt >= 2, text: 'Trèfles remportés : ' + cnt + ' sur 2', count: cnt };
+    }
+    if (deck === 'saboteur') {
+      var bb = bombsBySeat(g), parts = [], mx = 0;
+      bb.forEach(function (k, i) { if (k > 0) parts.push(g.names[i] + ' ' + k); if (k > mx) mx = k; });
+      return { has: true, points: b.saboteur, achieved: mx >= 3,
+        text: parts.length ? 'Bombes remportées : ' + parts.join(', ') + ' (objectif : 3 chez un joueur)' : 'Aucune bombe remportée (objectif : 3 chez un joueur)', bombs: bb };
+    }
+    return { has: false, points: 0, achieved: false, text: '' };
+  }
+
+  function nextHint(g, seat) {
+    var r = g.cur;
+    if (r.deckOf[seat] !== 'stratege') return '';
+    var last = r.last[seat];
+    if (!last || !last.next) return 'Choix libre';
+    var allowed = r.hands[seat].filter(function (c) { return c.num != null && last.next.indexOf(c.num) >= 0; });
+    if (!allowed.length) return 'Choix libre (les cartes annoncées sont déjà jouées)';
+    return 'Prochaine carte : ' + allowed.map(function (c) { return c.num; }).join(' ou ');
+  }
+
+  function scoreRound(g) {
+    var r = g.cur, out = [];
+    for (var s = 0; s < g.n; s++) {
+      var deck = r.deckOf[s], tricks = r.tricks[s];
+      var base = tricks * (g.settings.trickPts[deck] || 0);
+      var o = evalObjective(g, s);
+      var bonus = o.has && o.achieved ? o.points : 0;
+      out.push({ seat: s, deck: deck, tricks: tricks, base: base, hasObjective: o.has, achieved: o.achieved,
+        objPoints: o.points, objText: o.text, bonus: bonus, total: base + bonus });
+    }
+    out.forEach(function (x) { g.totals[x.seat] += x.total; });
+    g.history.push(out);
+    return out;
+  }
+
+  // ---------- IA ----------
+  function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+  function cv(card) { return card.nominal != null ? card.nominal : card.v; }
+
+  function strength(g, card) {
+    return isTrump(g, card) ? 1 + cv(card) / 24 : cv(card) / 12;
+  }
+
+  function deckPower(g, id) {
+    var v = buildDeck(id, g.settings, g.n).map(cv).sort(function (a, b) { return b - a; });
+    var t = 0;
+    for (var i = 0; i < 6; i++) t += v[i];
+    return t / 72;
+  }
+
+  // Le destructeur retire une carte seulement si cela lui donne le pli.
+  function chooseDestroy(g, seat, plays, card) {
+    function trial(skip) {
+      var t = plays.map(clonePlay);
+      if (skip >= 0) t[skip].destroyed = true;
+      t.push({ seat: seat, card: card, destroyed: false, anchored: false });
+      return t;
+    }
+    if (resolvePlays(g, trial(-1)).winner === seat) return -1;
+    var best = -1, bestKey = -1;
+    for (var i = 0; i < plays.length; i++) {
+      if (plays[i].destroyed) continue;
+      if (resolvePlays(g, trial(i)).winner === seat) {
+        var k = (isTrump(g, plays[i].card) ? 1000 : 0) + plays[i].card.v;
+        if (k > bestKey) { bestKey = k; best = i; }
+      }
+    }
+    return best;
+  }
+
+  function addPlay(g, plays, seat, card, anchored) {
+    if (card.power === 'destroy' && !anchored) {
+      var t = chooseDestroy(g, seat, plays, card);
+      if (t >= 0) plays[t].destroyed = true;
+    }
+    plays.push({ seat: seat, card: card, destroyed: false, anchored: !!anchored });
+  }
+
+  function sampleOutcomes(g, seat, card, K) {
+    var r = g.cur, n = g.n, out = [];
+    for (var k = 0; k < K; k++) {
+      var plays = r.plays.map(clonePlay);
+      addPlay(g, plays, seat, card, false);
+      var fixed = plays.length === n;
+      var s = (seat + 1) % n;
+      while (plays.length < n) {
+        if (r.anchored[s]) addPlay(g, plays, s, r.anchored[s], true);
+        else addPlay(g, plays, s, rnd(legalCards(g, s)), false);
+        s = (s + 1) % n;
+      }
+      var res = resolvePlays(g, plays);
+      out.push({ w: res.winner, plays: plays });
+      if (fixed) break;
+    }
+    return out;
+  }
+
+  function share(outs, pred) {
+    var k = 0;
+    outs.forEach(function (o) { if (pred(o.w)) k++; });
+    return k / outs.length;
+  }
+
+  function liveCards(o) {
+    return o.plays.filter(function (p) { return !p.destroyed; }).map(function (p) { return p.card; });
+  }
+
+  // Les autres joueurs connaissent l'objectif du justicier et du saboteur : ils évitent de les aider.
+  function defenseTerm(g, seat, outs) {
+    var r = g.cur, set = g.settings, pen = 0;
+    var jSeat = r.deckOf.indexOf('justicier'), bSeat = r.deckOf.indexOf('saboteur');
+    var jRisk = false, bb = null;
+    if (jSeat >= 0 && jSeat !== seat && !r.piles[seat].some(function (x) { return x.card.kind === 'justice'; })) {
+      var need = 0;
+      for (var s = 0; s < g.n; s++) if (s !== jSeat && !r.piles[s].some(function (x) { return x.card.kind === 'justice'; })) need++;
+      var jRem = r.hands[jSeat].filter(function (c) { return c.kind === 'justice'; }).length +
+        r.plays.filter(function (p) { return !p.destroyed && p.card.kind === 'justice'; }).length;
+      jRisk = jRem >= need;
+    }
+    if (bSeat >= 0 && bSeat !== seat) bb = bombsBySeat(g)[seat];
+    outs.forEach(function (o) {
+      if (o.w !== seat) return;
+      var cards = liveCards(o);
+      if (jRisk && cards.some(function (c) { return c.kind === 'justice'; })) pen += set.bonus.justicier * 0.35;
+      if (bb !== null && bb < 3) {
+        var k = cards.filter(function (c) { return c.kind === 'bomb'; }).length;
+        if (k && bb + k >= 3) pen += set.bonus.saboteur * 0.35;
+      }
+    });
+    return -pen / outs.length;
+  }
+
+  function aiJusticier(g, seat, legal, K) {
+    var r = g.cur, need = [], s;
+    for (s = 0; s < g.n; s++) if (s !== seat && !r.piles[s].some(function (x) { return x.card.kind === 'justice'; })) need.push(s);
+    var J = legal.filter(function (c) { return c.kind === 'justice'; });
+    var B = legal.filter(function (c) { return c.kind !== 'justice'; });
+    if (!J.length) return { pool: B };
+    if (!B.length) return { id: J[0].id };
+    var jLeft = r.hands[seat].filter(function (c) { return c.kind === 'justice'; }).length;
+    if (!need.length || jLeft < need.length) return { pool: B };
+    var blanks = r.hands[seat].length - jLeft;
+    var thr = blanks >= 4 ? 0.85 : blanks >= 3 ? 0.75 : blanks === 2 ? 0.6 : 0.45;
+    var p = share(sampleOutcomes(g, seat, J[0], K), function (w) { return need.indexOf(w) >= 0; });
+    return p >= thr ? { id: J[0].id } : { pool: B };
+  }
+
+  function aiSaboteur(g, seat, legal, K) {
+    var r = g.cur, bb = bombsBySeat(g);
+    var bombs = legal.filter(function (c) { return c.kind === 'bomb'; });
+    var others = legal.filter(function (c) { return c.kind !== 'bomb'; });
+    if (!bombs.length) return null;
+    var bombsLeft = r.hands[seat].filter(function (c) { return c.kind === 'bomb'; }).length;
+    var memo = r.aiMemo[seat] = r.aiMemo[seat] || {};
+    var t = memo.target;
+    var feasible = function (s) { return s !== seat && bb[s] + bombsLeft >= 3; };
+    if (t == null || !feasible(t)) {
+      var best = null, bs = -1e9;
+      for (var s = 0; s < g.n; s++) if (feasible(s)) {
+        var sc = bb[s] * 10 + deckPower(g, r.deckOf[s]) * 5 + Math.random();
+        if (sc > bs) { bs = sc; best = s; }
+      }
+      t = memo.target = best;
+    }
+    if (t == null) return { pool: others.length ? others : bombs };
+    var need = 3 - bb[t];
+    if (need <= 0) return null;
+    if (!others.length) return { id: bombs[0].id };
+    var slack = r.hands[seat].length - need;
+    var thr = slack >= 5 ? 0.8 : slack >= 3 ? 0.65 : slack >= 1 ? 0.5 : 0;
+    var p = share(sampleOutcomes(g, seat, bombs[0], K), function (w) { return w === t; });
+    if (p >= thr) return { id: bombs[0].id };
+    return { pool: others };
+  }
+
+  function aiChoose(g, seat) {
+    var r = g.cur, n = g.n, legal = legalCards(g, seat);
+    if (legal.length === 1) return legal[0].id;
+    var deck = r.deckOf[seat], set = g.settings;
+    var W = Math.max(1, set.trickPts[deck] || 0);
+    var K = r.plays.length === n - 1 ? 1 : (set.aiSamples || 24);
+    var pool = legal, d;
+
+    if (deck === 'justicier') {
+      d = aiJusticier(g, seat, legal, K);
+      if (d.id) return d.id;
+      pool = d.pool;
+    }
+    if (deck === 'saboteur') {
+      d = aiSaboteur(g, seat, legal, K);
+      if (d && d.id) return d.id;
+      if (d && d.pool) pool = d.pool;
+    }
+
+    var rows = [], bestOther = 0, denyW = 0, cnt = 0;
+    for (var s = 0; s < n; s++) if (s !== seat) { denyW += set.trickPts[r.deckOf[s]] || 0; cnt++; }
+    denyW = cnt ? denyW / cnt : 3;
+
+    pool.forEach(function (c) {
+      var outs = sampleOutcomes(g, seat, c, K);
+      var pWin = share(outs, function (w) { return w === seat; });
+      var sc = W * pWin - 0.5 * W * strength(g, c) + defenseTerm(g, seat, outs);
+      if (c.power !== 'ghost' && pWin > bestOther) bestOther = pWin;
+      if (deck === 'chanceux') {
+        var have = r.piles[seat].filter(function (x) { return isClover(g, x.card); }).length;
+        var left = r.hands[seat].filter(function (x) { return x.clover; }).length;
+        if (have < 2 && have + left >= 2 && c.clover) {
+          sc += set.bonus.chanceux * (have === 1 ? 0.5 : 0.3) * pWin - (pWin < 0.25 ? 0.5 : 0);
+        }
+      }
+      if (deck === 'stratege') {
+        if (!c.next) sc += 0.25 * W;
+        else {
+          var avail = r.hands[seat].filter(function (x) { return x !== c && x.num != null && c.next.indexOf(x.num) >= 0; });
+          if (!avail.length) sc += 0.3 * W;
+          else sc += 0.35 * W * Math.max.apply(null, avail.map(function (x) { return x.v / 12; }));
+        }
+      }
+      rows.push({ c: c, sc: sc });
+    });
+
+    var best = null, bestScore = -Infinity;
+    rows.forEach(function (row) {
+      var sc = row.sc;
+      // Un fantôme sert surtout à priver les adversaires d'un pli quand on ne peut pas le gagner.
+      if (row.c.power === 'ghost') sc += 0.45 * denyW * (1 - bestOther);
+      sc += Math.random() * 0.02;
+      if (sc > bestScore) { bestScore = sc; best = row.c; }
+    });
+    return best.id;
+  }
+
+  // Index (dans r.plays) de la carte que le destructeur retire en jouant cette carte, ou -1.
+  function aiDestroy(g, seat, cardId) {
+    var r = g.cur;
+    var card = r.hands[seat].filter(function (c) { return c.id === cardId; })[0];
+    if (!card || card.power !== 'destroy') return -1;
+    return chooseDestroy(g, seat, r.plays, card);
+  }
+
+  // Décision de l'ancré après un pli complet : laisser sa carte en place ?
+  function aiAnchor(g, seat, res) {
+    var r = g.cur, n = g.n, set = g.settings;
+    var card = res.plays.filter(function (p) { return p.seat === seat; })[0].card;
+    var W = Math.max(1, set.trickPts.ancre || 0);
+    var K = set.aiSamples || 24;
+    var hand = r.hands[seat];
+    function nextWin(c, anchored) {
+      var wins = 0;
+      for (var k = 0; k < K; k++) {
+        var plays = [], s = res.winner;
+        for (var j = 0; j < n; j++) {
+          if (s === seat) addPlay(g, plays, s, c, anchored);
+          else addPlay(g, plays, s, rnd(legalCards(g, s)), false);
+          s = (s + 1) % n;
+        }
+        if (resolvePlays(g, plays).winner === seat) wins++;
+      }
+      return wins / K;
+    }
+    var weak = weakestCard(g, hand);
+    var keep = W * nextWin(card, true) - 0.5 * W * strength(g, weak);
+    var alt = -Infinity;
+    hand.forEach(function (h) {
+      var sc = W * nextWin(h, false) - 0.5 * W * strength(g, h);
+      if (sc > alt) alt = sc;
+    });
+    return { anchor: keep >= alt, discard: weak.id };
+  }
+
+  return {
+    TRICKS: TRICKS, SUITS: SUITS, SUIT_SYM: SUIT_SYM, SUIT_NAME: SUIT_NAME,
+    DECK_ORDER: DECK_ORDER, BASE_DECKS: BASE_DECKS, EXTRA_DECKS: EXTRA_DECKS, META: META,
+    defaults: defaults, mergeSettings: mergeSettings, buildDeck: buildDeck, rulesText: rulesText,
+    newGame: newGame, startRound: startRound, legalCards: legalCards, playCard: playCard,
+    previewTrick: previewTrick, finishTrick: finishTrick, resolvePlays: resolvePlays, copySource: copySource,
+    destroyTargets: destroyTargets, scoreRound: scoreRound, evalObjective: evalObjective, nextHint: nextHint,
+    aiChoose: aiChoose, aiDestroy: aiDestroy, aiAnchor: aiAnchor, isTrump: isTrump, isClover: isClover
+  };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var A = window.Asy;
+  var app = document.getElementById('app');
+  var NAMES = ['Vous', 'Léo', 'Mia', 'Noé', 'Zoé', 'Sam'];
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  // ---------- icônes ----------
+  var ICON_J = (function () {
+    var leaves = '', k, a, x, y;
+    for (k = 0; k < 8; k++) {
+      a = 22 + k * 20;
+      [1, -1].forEach(function (sg) {
+        var phi = a * sg;
+        x = 32 + 25 * Math.sin(phi * Math.PI / 180);
+        y = 32 - 25 * Math.cos(phi * Math.PI / 180);
+        leaves += '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="2.3" ry="4.6" transform="rotate(' + (phi - 90) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"/>';
+      });
+    }
+    return '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+      '<g stroke="none">' + leaves + '</g>' +
+      '<g fill="none" stroke-width="1.8"><path d="M32 18V47M24 47H40M20 24H44"/><path d="M20 24L15 35M20 24L27 35M44 24L37 35M44 24L49 35"/></g>' +
+      '<circle cx="32" cy="18" r="2.2" stroke="none"/>' +
+      '<path stroke="none" d="M14 35H28Q21 43 14 35Z"/><path stroke="none" d="M36 35H50Q43 43 36 35Z"/></svg>';
+  })();
+  var ICON_B = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true">' +
+    '<circle cx="27" cy="38" r="17" fill="#23262e" stroke="#0e1015" stroke-width="2.5"/>' +
+    '<ellipse cx="20" cy="31" rx="4" ry="2.6" fill="#fff" opacity=".35" transform="rotate(-35 20 31)"/>' +
+    '<path d="M38 26L46 18" stroke="#0e1015" stroke-width="4" stroke-linecap="round"/>' +
+    '<circle cx="50" cy="13" r="6" fill="#e8591a"/><circle cx="50" cy="13" r="3" fill="#ffc933"/></svg>';
+
+  var BADGE = {
+    ghost: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 21V10a7 7 0 0 1 14 0v11l-2.33-2-2.34 2L12 19l-2.33 2-2.34-2z"/><circle cx="9.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/></svg>',
+    shield: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2.5l8 3v6.5c0 5-3.5 8-8 9.5C7.500 20 4 17 4 12V5.500z"/><path d="M13 3.500L10.500 9l3.500 3.500L11 20"/></svg>',
+    right: '<svg class="badge wide" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.500 9h10V5l9 7-9 7v-4h-10z"/></svg>',
+    left: '<svg class="badge wide" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M21.500 9h-10V5l-9 7 9 7v-4h10z"/></svg>',
+    plus: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.500" stroke="#d1303a" stroke-width="1.8"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="2.6"/></svg>',
+    no: '<svg class="badge" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.500" stroke="#d1303a" stroke-width="1.8"/><path d="M5.500 18.500L18.500 5.500" stroke="#d1303a" stroke-width="1.8"/></svg>'
+  };
+
+  // ---------- état ----------
+  function allPool() { var p = {}; A.DECK_ORDER.forEach(function (id) { p[id] = true; }); return p; }
+  var ui = {
+    screen: 'setup', overlay: null, advOpen: false, g: null, timer: null, pending: null, shown: null, results: null,
+    wait: null, targeting: null, quitArmed: false,
+    cfg: { n: 4, names: NAMES.slice(), decks: shuffle(A.DECK_ORDER), assign: 'free', pool: allPool(), settings: A.defaults(), reveal: false, fast: false }
+  };
+
+  function setPath(obj, path, val) {
+    var p = path.split('.');
+    for (var i = 0; i < p.length - 1; i++) obj = obj[p[i]];
+    obj[p[p.length - 1]] = val;
+  }
+  function getPath(obj, path) {
+    return path.split('.').reduce(function (o, k) { return o[k]; }, obj);
+  }
+  function poolList() { return A.DECK_ORDER.filter(function (id) { return ui.cfg.pool[id]; }); }
+
+  // ---------- cartes ----------
+  function cardLabel(c) {
+    if (c.kind === 'justice') return 'Carte justice';
+    if (c.kind === 'bomb') return 'Bombe';
+    if (c.kind === 'copy') return 'Carte copieur : valeur du joueur de ' + (c.dir === 'R' ? 'droite' : 'gauche') + ' plus 1';
+    var s = 'Carte ' + c.label;
+    if (c.suit) s += ' de ' + A.SUIT_NAME[c.suit].toLowerCase();
+    if (c.clover) s += ' avec trèfle';
+    if (c.next) s += ', annonce ' + c.next[0] + ' ou ' + c.next[1];
+    if (c.power === 'ghost') s += ', fantôme : fait ignorer le pli';
+    if (c.power === 'destroy') s += ', destructeur : retire une carte du pli';
+    if (c.power === 'balance') s += ', équilibriste : ignore la valeur la plus haute';
+    return s;
+  }
+  function cardHTML(c, o) {
+    o = o || {};
+    var m = A.META[c.deck];
+    var badge = c.power === 'ghost' ? BADGE.ghost : c.power === 'destroy' ? BADGE.shield :
+      c.power === 'copy' ? (c.dir === 'R' ? BADGE.right : BADGE.left) : c.power === 'balance' ? (c.alt ? BADGE.no : BADGE.plus) : '';
+    var cls = 'card' + (badge ? ' hb' : '') + (o.cls ? ' ' + o.cls : '');
+    var st = '--deck:' + m.color + (o.cw ? ';--cw:' + o.cw : '');
+    var body, extra = '';
+    if (c.kind === 'justice') body = ICON_J;
+    else if (c.kind === 'bomb') body = ICON_B;
+    else if (c.kind === 'copy') body = '<span class="num sm">X+1</span>';
+    else body = '<span class="num' + (c.dim ? ' dim' : '') + '">' + esc(c.label) + '</span>';
+    if (c.suit) {
+      var red = c.suit === 'H' || c.suit === 'D' ? ' red' : '';
+      extra += '<span class="mk tl' + red + '">' + A.SUIT_SYM[c.suit] + '</span><span class="mk br' + red + '">' + A.SUIT_SYM[c.suit] + '</span>';
+    }
+    if (c.clover) extra += '<span class="mk br">♣</span>';
+    if (c.next) extra += '<span class="arr ur">↗' + c.next[0] + '</span><span class="arr dr">↘' + c.next[1] + '</span>';
+    var tag = o.tag || 'div';
+    return '<' + tag + (tag === 'button' ? ' type="button"' : '') + ' class="' + cls + '" style="' + st + '" aria-label="' + esc(o.label || cardLabel(c)) + '"' + (o.attrs ? ' ' + o.attrs : '') + '>' + badge + body + extra + '</' + tag + '>';
+  }
+  function ghostHTML() { return '<div class="card ghost" aria-hidden="true"></div>'; }
+
+  // ---------- accueil ----------
+  function numField(id, label, path, min, max, hint) {
+    var s = ui.cfg.settings;
+    return '<div class="field"><label for="' + id + '"><span>' + label + '</span></label>' +
+      '<input class="inp" id="' + id + '" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" value="' + getPath(s, path) + '" data-path="' + path + '">' +
+      (hint ? hint : '') + '</div>';
+  }
+
+  function renderSetup() {
+    var c = ui.cfg, s = c.settings, i, random = c.assign === 'random';
+    var seg = [2, 3, 4, 5, 6].map(function (n) {
+      return '<button type="button" class="btn" id="seg-' + n + '" data-act="players" data-n="' + n + '" aria-pressed="' + (c.n === n) + '">' + n + '</button>';
+    }).join('');
+    var assignSeg = [['free', 'Je choisis les decks'], ['random', 'Decks tirés au hasard']].map(function (a) {
+      return '<button type="button" class="btn" id="assign-' + a[0] + '" data-act="assign" data-v="' + a[0] + '" aria-pressed="' + (c.assign === a[0]) + '">' + a[1] + '</button>';
+    }).join('');
+    var rows = '';
+    for (i = 0; i < c.n; i++) {
+      var d = c.decks[i];
+      if (random) {
+        rows += '<li class="seatrow" style="--deck:var(--muted)">' +
+          '<label class="sr-only" for="name-' + i + '">Nom du joueur ' + (i + 1) + '</label>' +
+          '<input id="name-' + i + '" class="inp" data-act="name" data-i="' + i + '" value="' + esc(c.names[i]) + '" maxlength="14" autocomplete="off">' +
+          '<p class="roll">Deck tiré au sort au lancement</p></li>';
+        continue;
+      }
+      var opts = A.DECK_ORDER.map(function (id) {
+        var taken = c.decks.slice(0, c.n).indexOf(id);
+        var suffix = taken >= 0 && taken !== i ? ' (pris par ' + esc(c.names[taken] || NAMES[taken]) + ')' : '';
+        return '<option value="' + id + '"' + (id === d ? ' selected' : '') + '>' + esc(A.META[id].name) + suffix + '</option>';
+      }).join('');
+      rows += '<li class="seatrow" style="--deck:' + A.META[d].color + '">' +
+        '<label class="sr-only" for="name-' + i + '">Nom du joueur ' + (i + 1) + '</label>' +
+        '<input id="name-' + i + '" class="inp" data-act="name" data-i="' + i + '" value="' + esc(c.names[i]) + '" maxlength="14" autocomplete="off">' +
+        '<label class="sr-only" for="deck-' + i + '">Deck du joueur ' + (i + 1) + '</label>' +
+        '<select id="deck-' + i + '" class="inp" data-act="deck" data-i="' + i + '">' + opts + '</select>' +
+        '<p class="seatrule">' + (i === 0 ? '<b>Vous</b>. ' : 'IA. ') + esc(A.rulesText(d, s, c.n)) + '</p></li>';
+    }
+    var pool = '', poolOk = true;
+    if (random) {
+      var pl = poolList();
+      poolOk = pl.length >= c.n;
+      pool = '<h3 class="sub">Decks dans le tirage</h3><div class="chips" role="group" aria-label="Decks dans le tirage">' +
+        A.DECK_ORDER.map(function (id) {
+          return '<button type="button" class="chipbtn" id="pool-' + id + '" data-act="pooltoggle" data-id="' + id + '" aria-pressed="' + !!c.pool[id] + '" style="--deck:' + A.META[id].color + '"><i></i>' + esc(A.META[id].name) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-act="poolset" data-set="all">Tous</button>' +
+        '<button type="button" class="btn sm" data-act="poolset" data-set="base">Les 9 de base</button>' +
+        '<button type="button" class="btn sm" data-act="poolset" data-set="extra">Les 5 complémentaires</button></div>' +
+        '<p class="poolmsg' + (poolOk ? '' : ' bad') + '" role="status">' + pl.length + ' deck' + (pl.length > 1 ? 's' : '') + ' dans le tirage.' +
+        (poolOk ? ' Chaque joueur en reçoit un, et les decks tournent ensuite.' : ' Il en faut au moins ' + c.n + ' pour ' + c.n + ' joueurs.') + '</p>';
+    }
+    var trickFields = A.DECK_ORDER.map(function (id) {
+      return numField('tp-' + id, esc(A.META[id].short), 'trickPts.' + id, 0, 50);
+    }).join('');
+    return '<main class="wrap setup">' +
+      '<header class="hero"><h1>Asybattle</h1><p class="lede">Un jeu de plis où chaque joueur démarre avec un deck différent. Les decks tournent à chaque manche : en fin de partie, tout le monde a joué tous les decks.</p></header>' +
+      '<ol class="how"><li><b>Chacun reçoit un deck</b> de 12 cartes, aux règles propres : à choisir ou tiré au hasard.</li>' +
+      '<li><b>Une manche = 12 plis.</b> La carte la plus forte remporte le pli. À égalité, la première jouée l’emporte, sauf face au bras droit, qui gagne toujours l’égalité.</li>' +
+      '<li><b>Les decks tournent</b> : avec ' + c.n + ' joueurs, la partie dure ' + c.n + ' manches.</li></ol>' +
+      '<div class="setup-grid">' +
+      '<section class="panel" aria-labelledby="h-players"><h2 id="h-players">Joueurs et decks</h2>' +
+      '<div class="segs"><div class="segwrap"><span class="lbl" id="lbl-n">Joueurs</span><div class="seg" role="group" aria-labelledby="lbl-n">' + seg + '</div></div>' +
+      '<div class="segwrap"><span class="lbl" id="lbl-a">Attribution des decks</span><div class="seg" role="group" aria-labelledby="lbl-a">' + assignSeg + '</div></div></div>' +
+      '<ul class="seats">' + rows + '</ul>' + pool +
+      '<div class="row" style="margin-top:14px">' + (random ? '' : '<button type="button" class="btn" data-act="shuffle">Mélanger les decks</button>') + '<button type="button" class="btn" data-act="rules">Voir tous les decks</button></div></section>' +
+      '<details class="panel adv"' + (ui.advOpen ? ' open' : '') + '><summary>Réglages des règles</summary>' +
+      '<div class="fields">' +
+      numField('set-justice', 'Cartes justice du justicier', 'justiceCount', 0, 12, '<small>0 = nombre de joueurs moins 1</small>') +
+      numField('set-bj', 'Bonus du justicier', 'bonus.justicier', 0, 100) +
+      numField('set-bc', 'Bonus du chanceux', 'bonus.chanceux', 0, 100) +
+      numField('set-bs', 'Bonus du saboteur', 'bonus.saboteur', 0, 100) +
+      '<div class="field"><label for="set-atout"><span>Atout</span></label><select class="inp" id="set-atout" data-path="atoutMode">' +
+      '<option value="suit"' + (s.atoutMode === 'suit' ? ' selected' : '') + '>Une couleur tirée à chaque manche</option>' +
+      '<option value="all"' + (s.atoutMode === 'all' ? ' selected' : '') + '>Toutes les cartes de l’Atout sont atout</option></select></div>' +
+      '<div class="field check"><input id="set-clover" type="checkbox" data-path="atoutCloverCounts"' + (s.atoutCloverCounts ? ' checked' : '') + '><label for="set-clover"><span>Les trèfles de l’Atout comptent pour le chanceux</span></label></div>' +
+      '<div class="field check"><input id="set-reveal" type="checkbox" data-opt="reveal"' + (c.reveal ? ' checked' : '') + '><label for="set-reveal"><span>Voir les mains des IA (mode test)</span></label></div>' +
+      '</div><h3 class="sub">Points par pli remporté</h3><div class="fields">' + trickFields + '</div>' +
+      '<div class="row" style="margin-top:14px"><button type="button" class="btn sm" data-act="reset">Réglages par défaut</button></div></details>' +
+      '<div class="actions"><button type="button" class="btn primary" data-act="start"' + (poolOk ? '' : ' disabled') + '>Lancer la partie</button></div></div>' +
+      '<p class="foot">© 2026 Yohann Lecarpentier</p></main>';
+  }
+
+  // ---------- partie ----------
+  function countHand(g, s, test) {
+    return g.cur.hands[s].filter(test).length;
+  }
+  function objLine(g, s) {
+    var r = g.cur, deck = r.deckOf[s], o = A.evalObjective(g, s);
+    function line(t) { return '<p class="obj">' + esc(t) + '</p>'; }
+    if (o.has) return '<p class="obj' + (o.achieved ? ' ok' : '') + '">' + (o.achieved ? '✓ ' : '') + 'Objectif +' + o.points + ' : ' + esc(o.text) + '</p>';
+    if (deck === 'stratege') return line(A.nextHint(g, s));
+    if (deck === 'bras') return line('Gagne les égalités');
+    if (deck === 'atout') return line(g.settings.atoutMode === 'all' ? 'Toutes ses cartes sont atout' : 'Atout du moment : ' + A.SUIT_SYM[r.trump]);
+    if (deck === 'fantome') return line('Fantômes en main : ' + countHand(g, s, function (c) { return c.power === 'ghost'; }));
+    if (deck === 'destructeur') return line('Destructeurs en main : ' + countHand(g, s, function (c) { return c.power === 'destroy'; }));
+    if (deck === 'copieur') return line('Copie un voisin, plus 1');
+    if (deck === 'equilibriste') return line('Six ⊕ en main : ' + countHand(g, s, function (c) { return c.power === 'balance'; }));
+    if (deck === 'ancre') return line(r.anchored[s] ? 'Carte laissée en place : ' + r.anchored[s].label : 'Peut laisser sa carte en place, contre une défausse');
+    return '';
+  }
+
+  function seatHTML(g, s) {
+    var r = g.cur, deck = r.deckOf[s], m = A.META[deck];
+    var pts = g.settings.trickPts[deck] || 0;
+    var turn = !ui.shown && r.plays.length < g.n && r.turn === s;
+    var mini = '';
+    if (ui.cfg.reveal && s !== g.human) {
+      mini = '<div class="mini">' + r.hands[s].map(function (c) { return cardHTML(c); }).join('') + '</div>';
+    }
+    return '<article class="seat' + (turn ? ' turn' : '') + '" style="--deck:' + m.color + '">' +
+      '<header><strong>' + esc(g.names[s]) + '</strong><span class="deckname">' + esc(m.name) + '</span></header>' +
+      '<div class="meta"><span>' + r.tricks[s] + ' pli' + (r.tricks[s] > 1 ? 's' : '') + (pts ? ' · ' + r.tricks[s] * pts + ' pts' : '') + '</span><span>' + r.hands[s].length + ' carte' + (r.hands[s].length > 1 ? 's' : '') + '</span></div>' +
+      objLine(g, s) + mini + '</article>';
+  }
+
+  // Les places sont affichées dans l'ordre de la table : le voisin de droite d'un joueur est la place suivante.
+  function trickHTML(g) {
+    var r = g.cur, n = g.n, res = ui.shown, plays = res ? res.plays : r.plays;
+    var info = res || A.resolvePlays(g, plays);
+    var html = '';
+    for (var s = 0; s < n; s++) {
+      var idx = -1;
+      plays.forEach(function (p, k) { if (p.seat === s) idx = k; });
+      var p = idx >= 0 ? plays[idx] : null;
+      var cls = 'slot', lab = '', val = '', card;
+      if (p) {
+        var isWin = res && !res.void && idx === res.winIdx;
+        if (p.destroyed) { cls += ' gone'; lab = 'Détruite'; }
+        else if (res && res.void) { cls += ' gone'; lab = 'Écartée'; }
+        else if (isWin) { cls += ' win'; lab = 'Remporte le pli'; }
+        else if (res && info.ignored.indexOf(idx) >= 0) { cls += ' gone'; lab = 'Ignorée'; }
+        if (p.card.power === 'copy' && !p.destroyed) val = info.copyFrom[idx] >= 0 ? 'Copie : ' + info.vals[idx] : 'Copie : à venir';
+        if (p.anchored) val = 'Laissée en place';
+        if (res && res.anchorChoice && res.anchorSeat === s) val = 'Reste en place';
+        var tgt = ui.targeting && !p.destroyed && !res;
+        card = tgt ? cardHTML(p.card, { tag: 'button', cls: 'playable', attrs: 'data-act="destroy" data-i="' + idx + '"', label: 'Détruire : ' + cardLabel(p.card) + ' de ' + g.names[s] })
+          : cardHTML(p.card);
+      } else {
+        card = ghostHTML();
+        if (!res && r.plays.length < n && r.turn === s) cls += ' turn';
+      }
+      html += '<div class="' + cls + '"><span class="who">' + esc(g.names[s]) + (s === r.leader ? ' · mène' : '') + '</span>' + card +
+        '<span class="won">' + lab + '</span><span class="val">' + val + '</span></div>';
+    }
+    return html;
+  }
+
+  function messageText(g) {
+    var r = g.cur, res = ui.shown;
+    if (ui.targeting) return 'Choisissez la carte du pli à retirer de la manche, ou jouez sans rien détruire.';
+    if (res) {
+      if (ui.wait === 'anchor') return esc(g.names[res.winner]) + ' remporte le pli. Laisser votre carte en place pour le pli suivant, en défaussant une carte de votre main ?';
+      if (ui.wait === 'discard') return 'Choisissez la carte de votre main à défausser.';
+      if (res.void) return 'Pli fantôme : il est ignoré, les cartes sont écartées. ' + esc(g.names[res.leader]) + ' relance.';
+      var t = esc(g.names[res.winner]) + ' remporte le pli.';
+      if (res.anchorChoice) t += ' ' + esc(g.names[res.anchorSeat]) + ' laisse sa carte en place et défausse une carte.';
+      return t;
+    }
+    if (r.plays.length === g.n) return 'Pli complet…';
+    if (r.turn === g.human) {
+      var hint = A.nextHint(g, g.human);
+      return 'À vous de jouer.' + (hint && hint.indexOf('Prochaine') === 0 ? ' ' + esc(hint) + '.' : '');
+    }
+    return esc(g.names[r.turn]) + ' joue…';
+  }
+
+  function scoreHTML(g) {
+    var head = g.names.map(function (nm) { return '<th>' + esc(nm) + '</th>'; }).join('');
+    var rows = g.history.map(function (h, k) {
+      return '<tr><td>Manche ' + (k + 1) + '</td>' + h.map(function (x) {
+        return '<td>' + x.total + '<small>' + esc(A.META[x.deck].short) + '</small></td>';
+      }).join('') + '</tr>';
+    }).join('');
+    if (!rows) rows = '<tr><td colspan="' + (g.n + 1) + '" class="muted" style="text-align:left;white-space:normal">Aucune manche terminée.</td></tr>';
+    var mx = Math.max.apply(null, g.totals);
+    var foot = g.totals.map(function (t) { return '<td>' + t + '</td>'; }).join('');
+    return '<aside class="panel score" aria-labelledby="h-score"><h2 id="h-score" style="font-size:18px">Score</h2><div class="tablewrap"><table><thead><tr><th></th>' + head + '</tr></thead><tbody>' + rows + '</tbody><tfoot><tr><th>Total</th>' + foot + '</tr></tfoot></table></div>' +
+      (g.history.length && mx > 0 ? '<p class="muted" style="font-size:12.5px;margin-top:8px">En tête : ' + g.totals.map(function (t, i) { return t === mx ? esc(g.names[i]) : null; }).filter(Boolean).join(', ') + '</p>' : '') + '</aside>';
+  }
+
+  function renderGame() {
+    var g = ui.g, r = g.cur, n = g.n, i;
+    var atoutSeat = r.deckOf.indexOf('atout');
+    var trump = '';
+    if (atoutSeat >= 0) {
+      trump = g.settings.atoutMode === 'all'
+        ? '<span class="chip">Atout : tout le deck de ' + esc(g.names[atoutSeat]) + '</span>'
+        : '<span class="chip">Atout : <span class="' + (r.trump === 'H' || r.trump === 'D' ? 'red' : '') + '">' + A.SUIT_SYM[r.trump] + ' ' + A.SUIT_NAME[r.trump] + '</span></span>';
+    }
+    var trickNo = Math.min(A.TRICKS, (ui.shown ? ui.shown.trickNo : r.trickNo) + 1);
+    var seats = '';
+    for (i = 0; i < n; i++) seats += seatHTML(g, i);
+
+    var h = g.human, myDeck = r.deckOf[h], mm = A.META[myDeck];
+    var legal = A.legalCards(g, h).map(function (c) { return c.id; });
+    var myTurn = !ui.shown && !ui.overlay && !ui.targeting && r.turn === h && r.plays.length < n;
+    var discarding = ui.wait === 'discard';
+    var hand = r.hands[h].map(function (c) {
+      var ok = legal.indexOf(c.id) >= 0;
+      if (discarding) return cardHTML(c, { tag: 'button', cls: 'playable', attrs: 'data-act="discard" data-id="' + c.id + '"', label: 'Défausser : ' + cardLabel(c) });
+      var cls = myTurn ? (ok ? 'playable' : 'blocked') : (ui.targeting === c.id ? 'picked' : '');
+      return cardHTML(c, { tag: 'button', cls: cls, attrs: 'data-act="play" data-id="' + c.id + '"' + (myTurn && !ok ? ' disabled' : '') + (!myTurn ? ' disabled' : '') });
+    }).join('');
+
+    var actions = '';
+    if (ui.targeting) {
+      actions = '<div class="row center"><button type="button" class="btn primary" data-act="nodestroy" id="act-first">Jouer sans rien détruire</button><button type="button" class="btn" data-act="cancelTarget">Changer de carte</button></div>';
+    } else if (ui.wait === 'anchor') {
+      actions = '<div class="row center"><button type="button" class="btn primary" data-act="anchorYes" id="act-first">Laisser ma carte en place</button><button type="button" class="btn" data-act="anchorNo">Ne pas la laisser</button></div>';
+    } else if (ui.wait === 'discard') {
+      actions = '<div class="row center"><button type="button" class="btn" data-act="anchorBack" id="act-first">Annuler</button></div>';
+    }
+
+    return '<main class="wrap game"><div class="topbar"><div class="status"><h1 class="brand">Asybattle</h1>' +
+      '<span class="chip">Manche ' + (g.round + 1) + ' sur ' + n + '</span><span class="chip">Pli ' + trickNo + ' sur ' + A.TRICKS + '</span>' + trump + '</div>' +
+      '<div class="tools"><button type="button" class="btn sm" data-act="fast" aria-pressed="' + ui.cfg.fast + '">Rapide</button>' +
+      '<button type="button" class="btn sm" data-act="rules">Decks</button><button type="button" class="btn sm" data-act="quit">' + (ui.quitArmed ? 'Confirmer l’abandon' : 'Quitter') + '</button></div></div>' +
+      '<div class="layout"><section class="board" aria-label="Table de jeu">' +
+      '<div class="seatstrip">' + seats + '</div>' +
+      '<div class="trick" aria-live="polite">' + trickHTML(g) + '</div>' +
+      '<p class="msg" role="status">' + messageText(g) + '</p>' + actions +
+      '<section class="mine" style="--deck:' + mm.color + '" aria-label="Votre main"><h2>' + esc(g.names[h]) + ' · ' + esc(mm.name) + '</h2>' +
+      '<p class="rule">' + esc(A.rulesText(myDeck, g.settings, n)) + '</p>' + objLine(g, h) +
+      '<div class="hand">' + hand + '</div></section></section>' + scoreHTML(g) + '</div></main>';
+  }
+
+  // ---------- fenêtres ----------
+  function rulesOverlay() {
+    var set = ui.g ? ui.g.settings : ui.cfg.settings, n = ui.g ? ui.g.n : ui.cfg.n;
+    function rows(ids) {
+      return ids.map(function (id) {
+        var cards = A.buildDeck(id, set, n).map(function (c) { return cardHTML(c); }).join('');
+        return '<article class="deckrow" style="--deck:' + A.META[id].color + '"><h3>' + esc(A.META[id].name) + '</h3><p>' + esc(A.rulesText(id, set, n)) + '</p><div class="cards">' + cards + '</div></article>';
+      }).join('');
+    }
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-rules"><div class="modal wide">' +
+      '<div class="row" style="justify-content:space-between;align-items:center"><h2 id="ov-rules">Les decks</h2><button type="button" class="btn" data-act="closeOverlay" id="ov-close">Fermer</button></div>' +
+      '<h3 class="sub" style="margin-top:0">Decks de base</h3>' + rows(A.BASE_DECKS) +
+      '<h3 class="sub">Decks complémentaires</h3>' + rows(A.EXTRA_DECKS) + '</div></div>';
+  }
+
+  function roundEndOverlay() {
+    var g = ui.g, res = ui.results;
+    var rows = res.map(function (x) {
+      var obj = !x.hasObjective ? '–' : x.achieved ? '<span class="ok">✓ +' + x.bonus + '</span>' : '<span class="bad">✗</span> <small class="muted">' + esc(x.objText) + '</small>';
+      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td>' + esc(A.META[x.deck].name) + '</td><td>' + x.tricks + '</td><td>' + x.base + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
+    }).join('');
+    var last = g.round + 1 >= g.n;
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-end"><div class="modal">' +
+      '<h2 id="ov-end">Fin de la manche ' + (g.round + 1) + ' sur ' + g.n + '</h2>' +
+      '<div class="tablewrap"><table><thead><tr><th>Joueur</th><th style="text-align:left">Deck</th><th>Plis</th><th>Points des plis</th><th style="text-align:left">Objectif</th><th>Manche</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="muted">Totaux : ' + g.names.map(function (nm, i) { return esc(nm) + ' ' + g.totals[i]; }).join(' · ') + '</p>' +
+      '<div class="actions"><button type="button" class="btn primary" data-act="nextRound" id="ov-next">' + (last ? 'Voir le classement' : 'Manche suivante : les decks tournent') + '</button></div></div></div>';
+  }
+
+  function renderFinal() {
+    var g = ui.g;
+    var order = g.totals.map(function (t, i) { return { i: i, t: t }; }).sort(function (a, b) { return b.t - a.t; });
+    var rank = 0, prev = null;
+    var items = order.map(function (o, k) {
+      if (o.t !== prev) { rank = k + 1; prev = o.t; }
+      var detail = g.history.map(function (h, m) { return 'M' + (m + 1) + ' ' + A.META[h[o.i].deck].short + ' ' + h[o.i].total; }).join(' · ');
+      return '<li><span class="pos">' + rank + '</span><span><b>' + esc(g.names[o.i]) + '</b></span><span class="pts">' + o.t + '</span><small>' + esc(detail) + '</small></li>';
+    }).join('');
+    var top = order.filter(function (o) { return o.t === order[0].t; }).map(function (o) { return esc(g.names[o.i]); });
+    return '<main class="wrap"><header class="hero"><h1>Asybattle</h1><p class="lede">' + (top.length > 1 ? 'Égalité en tête : ' + top.join(' et ') : top[0] + ' remporte la partie') + '.</p></header>' +
+      '<section class="panel" aria-labelledby="h-rank"><h2 id="h-rank">Classement final</h2><ol class="rank">' + items + '</ol>' +
+      '<div class="actions" style="margin-top:16px"><button type="button" class="btn primary" data-act="again">Rejouer avec les mêmes réglages</button><button type="button" class="btn" data-act="toSetup">Modifier les réglages</button><button type="button" class="btn" data-act="rules">Voir les decks</button></div></section>' +
+      '<p class="foot">© 2026 Yohann Lecarpentier</p></main>';
+  }
+
+  // ---------- rendu ----------
+  function render(focusId) {
+    var html = ui.screen === 'setup' ? renderSetup() : ui.screen === 'final' ? renderFinal() : renderGame();
+    if (ui.overlay === 'rules') html += rulesOverlay();
+    else if (ui.overlay === 'roundEnd') html += roundEndOverlay();
+    app.innerHTML = html;
+    var target = null;
+    if (ui.overlay) target = document.getElementById(ui.overlay === 'roundEnd' ? 'ov-next' : 'ov-close');
+    else if (focusId) target = document.getElementById(focusId);
+    if (target) target.focus();
+  }
+
+  // ---------- déroulement ----------
+  function delays() {
+    return ui.cfg.fast ? { ai: 160, hold: 420, clear: 520 } : { ai: 750, hold: 1000, clear: 1400 };
+  }
+
+  // Les temporisations s'arrêtent tant que la fenêtre des decks est ouverte et reprennent à sa fermeture.
+  function later(ms, fn) {
+    clearTimeout(ui.timer);
+    ui.pending = null;
+    ui.timer = setTimeout(function () {
+      if (ui.overlay === 'rules') { ui.pending = fn; return; }
+      fn();
+    }, ms);
+  }
+
+  function conclude(choice, discardId) {
+    var g = ui.g;
+    var res = A.finishTrick(g, choice, discardId);
+    ui.shown = null; ui.wait = null;
+    if (res.roundOver) endRound();
+    else { render(); step(); }
+  }
+
+  function step() {
+    if (ui.screen !== 'game' || ui.overlay === 'roundEnd' || ui.shown || ui.targeting) return;
+    var g = ui.g, r = g.cur, d = delays();
+    if (r.plays.length === g.n) {
+      later(d.hold, function () {
+        var prev = A.previewTrick(g);
+        ui.shown = prev;
+        if (prev.anchorSeat === g.human) { ui.wait = 'anchor'; render('act-first'); return; }
+        var dec = null;
+        if (prev.anchorSeat >= 0) { dec = A.aiAnchor(g, prev.anchorSeat, prev); prev.anchorChoice = dec.anchor; }
+        render();
+        later(d.clear, function () { conclude(!!(dec && dec.anchor), dec && dec.discard); });
+      });
+      return;
+    }
+    if (r.turn === g.human) { render(); return; }
+    later(d.ai, function () {
+      var seat = g.cur.turn;
+      var id = A.aiChoose(g, seat);
+      A.playCard(g, seat, id, A.aiDestroy(g, seat, id));
+      render();
+      step();
+    });
+  }
+
+  function endRound() {
+    ui.results = A.scoreRound(ui.g);
+    ui.overlay = 'roundEnd';
+    render();
+  }
+
+  function humanPlay(id, destroyIdx) {
+    var g = ui.g;
+    if (!g || ui.screen !== 'game' || ui.overlay || ui.shown) return;
+    var r = g.cur;
+    if (r.turn !== g.human || r.plays.length >= g.n) return;
+    var card = r.hands[g.human].filter(function (c) { return c.id === id; })[0];
+    if (!card) return;
+    if (card.power === 'destroy' && destroyIdx === undefined && A.destroyTargets(g).length) {
+      ui.targeting = id;
+      render('act-first');
+      return;
+    }
+    if (!A.playCard(g, g.human, id, destroyIdx)) return;
+    ui.targeting = null;
+    render();
+    step();
+  }
+
+  function answerAnchor(yes, discardId) {
+    if (!ui.shown || (ui.wait !== 'anchor' && ui.wait !== 'discard')) return;
+    ui.shown.anchorChoice = yes;
+    ui.wait = null;
+    render();
+    later(delays().hold, function () { conclude(yes, discardId); });
+  }
+
+  function startGame() {
+    var c = ui.cfg, decks;
+    if (c.assign === 'random') {
+      var list = poolList();
+      if (list.length < c.n) return;
+      decks = shuffle(list).slice(0, c.n);
+    } else decks = c.decks.slice(0, c.n);
+    var names = c.names.slice(0, c.n).map(function (x, i) { return (x || '').trim() || NAMES[i]; });
+    clearTimeout(ui.timer);
+    ui.g = A.newGame({ names: names, decks: decks, settings: c.settings, human: 0 });
+    A.startRound(ui.g);
+    ui.screen = 'game'; ui.overlay = null; ui.shown = null; ui.results = null; ui.wait = null; ui.targeting = null; ui.pending = null; ui.quitArmed = false;
+    render();
+    step();
+  }
+
+  function nextRound() {
+    var g = ui.g;
+    ui.overlay = null;
+    if (g.round + 1 >= g.n) { ui.screen = 'final'; render(); return; }
+    A.startRound(g);
+    render();
+    step();
+  }
+
+  function closeRules() {
+    ui.overlay = null;
+    render();
+    if (ui.pending) { var f = ui.pending; ui.pending = null; f(); }
+  }
+  function toSetup() {
+    clearTimeout(ui.timer);
+    ui.pending = null; ui.quitArmed = false; ui.overlay = null; ui.screen = 'setup'; ui.shown = null; ui.wait = null; ui.targeting = null;
+    render();
+  }
+
+  // ---------- événements ----------
+  app.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-act]');
+    if (!t || t.disabled) return;
+    var act = t.getAttribute('data-act'), c = ui.cfg;
+    switch (act) {
+      case 'players':
+        c.n = +t.getAttribute('data-n'); render('seg-' + c.n); break;
+      case 'assign':
+        c.assign = t.getAttribute('data-v'); render('assign-' + c.assign); break;
+      case 'pooltoggle':
+        var pid = t.getAttribute('data-id'); c.pool[pid] = !c.pool[pid]; render('pool-' + pid); break;
+      case 'poolset':
+        var set = t.getAttribute('data-set');
+        A.DECK_ORDER.forEach(function (id) {
+          c.pool[id] = set === 'all' || (set === 'base' && A.BASE_DECKS.indexOf(id) >= 0) || (set === 'extra' && A.EXTRA_DECKS.indexOf(id) >= 0);
+        });
+        render(); break;
+      case 'shuffle':
+        c.decks = shuffle(A.DECK_ORDER); render(); break;
+      case 'reset':
+        c.settings = A.defaults(); render(); break;
+      case 'rules':
+        ui.overlay = 'rules'; render(); break;
+      case 'closeOverlay':
+        closeRules(); break;
+      case 'quit':
+        if (ui.quitArmed) { toSetup(); break; }
+        ui.quitArmed = true; render();
+        setTimeout(function () { ui.quitArmed = false; if (ui.screen === 'game' && !ui.overlay) render(); }, 4000);
+        break;
+      case 'toSetup':
+        toSetup(); break;
+      case 'fast':
+        c.fast = !c.fast; t.setAttribute('aria-pressed', String(c.fast)); break;
+      case 'start': startGame(); break;
+      case 'again': startGame(); break;
+      case 'nextRound': nextRound(); break;
+      case 'play': humanPlay(t.getAttribute('data-id')); break;
+      case 'destroy': humanPlay(ui.targeting, +t.getAttribute('data-i')); break;
+      case 'nodestroy': humanPlay(ui.targeting, -1); break;
+      case 'cancelTarget': ui.targeting = null; render(); break;
+      case 'anchorYes': ui.wait = 'discard'; render('act-first'); break;
+      case 'anchorBack': ui.wait = 'anchor'; render('act-first'); break;
+      case 'anchorNo': answerAnchor(false); break;
+      case 'discard': answerAnchor(true, t.getAttribute('data-id')); break;
+    }
+  });
+
+  app.addEventListener('input', function (e) {
+    var t = e.target, c = ui.cfg;
+    if (t.getAttribute('data-act') === 'name') { c.names[+t.getAttribute('data-i')] = t.value; return; }
+    var path = t.getAttribute('data-path');
+    if (path && t.type === 'number') {
+      var v = parseInt(t.value, 10);
+      if (!isNaN(v)) setPath(c.settings, path, Math.max(+t.min, Math.min(+t.max, v)));
+    }
+  });
+
+  app.addEventListener('change', function (e) {
+    var t = e.target, c = ui.cfg;
+    if (t.getAttribute('data-act') === 'deck') {
+      var i = +t.getAttribute('data-i'), want = t.value, j = c.decks.indexOf(want);
+      var tmp = c.decks[i]; c.decks[i] = want; c.decks[j] = tmp;
+      render('deck-' + i);
+      return;
+    }
+    var path = t.getAttribute('data-path');
+    if (path && t.type === 'checkbox') setPath(c.settings, path, t.checked);
+    else if (path && t.tagName === 'SELECT') { setPath(c.settings, path, t.value); render(t.id); }
+    else if (path && t.type === 'number') {
+      var v = parseInt(t.value, 10);
+      if (isNaN(v)) v = 0;
+      v = Math.max(+t.min, Math.min(+t.max, v));
+      setPath(c.settings, path, v); t.value = v;
+    }
+    if (t.getAttribute('data-opt') === 'reveal') c.reveal = t.checked;
+  });
+
+  app.addEventListener('toggle', function (e) {
+    if (e.target && e.target.matches && e.target.matches('details.adv')) ui.advOpen = e.target.open;
+  }, true);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.overlay === 'rules') closeRules();
+  });
+
+  window.__asy = { ui: ui, step: step, render: render, startGame: startGame };
+  render();
+})();
+
+</script>
+
+</body></html>
