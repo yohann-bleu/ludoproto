@@ -216,6 +216,28 @@ td.lead, th.lead { color: var(--fg); }
   button.card.playable:hover { transform: none; }
 }
 
+/* ---------- visuels des decks ---------- */
+:root { --idbg: #333333; --idink: #f8efa6; --idgold: #f3d977; }
+.sart { --s: 48px; flex: none; width: var(--s); height: var(--s); display: grid; place-items: center; background: var(--idbg); color: var(--idink); border: 2px solid var(--deck, var(--line)); border-radius: 22%; }
+.sart .art { width: 76%; height: 76%; display: block; }
+.sart.big { --s: 84px; } .sart.sm { --s: 34px; } .sart.xs { --s: 24px; border-width: 1.5px; }
+.deckbtn { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); cursor: pointer; font: inherit; min-width: 0; }
+.deckbtn:hover { border-color: var(--fg); }
+.deckbtn .dbt { display: grid; min-width: 0; } .deckbtn small { color: var(--muted); font-size: 12px; }
+.chipbtn .sart { opacity: .55; } .chipbtn[aria-pressed="true"] .sart { opacity: 1; }
+.seat .seathead { display: flex; align-items: center; gap: 8px; justify-content: flex-start; flex-wrap: nowrap; }
+.seathead .who { display: grid; min-width: 0; } .seathead .deckname { font-size: 12px; color: var(--muted); }
+.minehead { display: flex; gap: 14px; align-items: flex-start; } .minetxt { display: grid; gap: 8px; min-width: 0; }
+.dcell { display: inline-flex; align-items: center; gap: 8px; }
+.decklayout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+.detailcol { position: sticky; top: 0; display: grid; gap: 10px; justify-items: center; }
+.pickbar { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.tilegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.dtile { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 2px solid transparent; border-radius: 14px; background: var(--surface2); color: var(--fg); font: inherit; cursor: pointer; text-align: center; min-width: 0; }
+.dtile b { font-size: 13px; line-height: 1.2; } .dtile small { color: var(--muted); font-size: 11px; }
+.dtile[aria-pressed="true"] { border-color: var(--fg); background: var(--surface); }
+@media (max-width: 820px) { .decklayout { grid-template-columns: minmax(0, 1fr); } .detailcol { position: static; } }
+
 /* ---------- cartes d'identité des decks ---------- */
 .idgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; justify-items: center; }
 .idcard {
@@ -1020,7 +1042,7 @@ td.lead, th.lead { color: var(--fg); }
   function allPool() { var p = {}; A.DECK_ORDER.forEach(function (id) { p[id] = true; }); return p; }
   var ui = {
     screen: 'setup', overlay: null, advOpen: false, g: null, timer: null, pending: null, shown: null, results: null,
-    wait: null, targeting: null, quitArmed: false,
+    wait: null, targeting: null, quitArmed: false, deckSel: null, pickSeat: null,
     cfg: { n: 4, names: NAMES.slice(), decks: shuffle(A.DECK_ORDER), assign: 'free', pool: allPool(), settings: A.defaults(), reveal: false, fast: false }
   };
 
@@ -1097,16 +1119,11 @@ td.lead, th.lead { color: var(--fg); }
           '<p class="roll">Deck tiré au sort au lancement</p></li>';
         continue;
       }
-      var opts = A.DECK_ORDER.map(function (id) {
-        var taken = c.decks.slice(0, c.n).indexOf(id);
-        var suffix = taken >= 0 && taken !== i ? ' (pris par ' + esc(c.names[taken] || NAMES[taken]) + ')' : '';
-        return '<option value="' + id + '"' + (id === d ? ' selected' : '') + '>' + esc(A.META[id].name) + suffix + '</option>';
-      }).join('');
       rows += '<li class="seatrow" style="--deck:' + A.META[d].color + '">' +
         '<label class="sr-only" for="name-' + i + '">Nom du joueur ' + (i + 1) + '</label>' +
         '<input id="name-' + i + '" class="inp" data-act="name" data-i="' + i + '" value="' + esc(c.names[i]) + '" maxlength="14" autocomplete="off">' +
-        '<label class="sr-only" for="deck-' + i + '">Deck du joueur ' + (i + 1) + '</label>' +
-        '<select id="deck-' + i + '" class="inp" data-act="deck" data-i="' + i + '">' + opts + '</select>' +
+        '<button type="button" class="deckbtn" id="deckbtn-' + i + '" data-act="pick" data-i="' + i + '" aria-label="Deck du joueur ' + (i + 1) + ' : ' + esc(A.META[d].name) + '. Changer de deck">' +
+        '<span class="sart">' + artHTML(d) + '</span><span class="dbt"><b>' + esc(A.META[d].name) + '</b><small>Changer de deck</small></span></button>' +
         '<p class="seatrule">' + (i === 0 ? '<b>Vous</b>. ' : 'IA. ') + esc(A.rulesText(d, s, c.n)) + '</p></li>';
     }
     var pool = '', poolOk = true;
@@ -1115,7 +1132,7 @@ td.lead, th.lead { color: var(--fg); }
       poolOk = pl.length >= c.n;
       pool = '<h3 class="sub">Decks dans le tirage</h3><div class="chips" role="group" aria-label="Decks dans le tirage">' +
         A.DECK_ORDER.map(function (id) {
-          return '<button type="button" class="chipbtn" id="pool-' + id + '" data-act="pooltoggle" data-id="' + id + '" aria-pressed="' + !!c.pool[id] + '" style="--deck:' + A.META[id].color + '"><i></i>' + esc(A.META[id].name) + '</button>';
+          return '<button type="button" class="chipbtn" id="pool-' + id + '" data-act="pooltoggle" data-id="' + id + '" aria-pressed="' + !!c.pool[id] + '" style="--deck:' + A.META[id].color + '"><span class="sart xs">' + artHTML(id) + '</span>' + esc(A.META[id].name) + '</button>';
         }).join('') + '</div>' +
         '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-act="poolset" data-set="all">Tous</button>' +
         '<button type="button" class="btn sm" data-act="poolset" data-set="base">Les ' + A.BASE_DECKS.length + ' de base</button>' +
@@ -1183,7 +1200,7 @@ td.lead, th.lead { color: var(--fg); }
       mini = '<div class="mini">' + r.hands[s].map(function (c) { return cardHTML(c); }).join('') + '</div>';
     }
     return '<article class="seat' + (turn ? ' turn' : '') + '" style="--deck:' + m.color + '">' +
-      '<header><strong>' + esc(g.names[s]) + '</strong><span class="deckname">' + esc(m.name) + '</span></header>' +
+      '<header class="seathead"><span class="sart sm">' + artHTML(deck) + '</span><span class="who"><strong>' + esc(g.names[s]) + '</strong><span class="deckname">' + esc(m.name) + '</span></span></header>' +
       '<div class="meta"><span>' + r.tricks[s] + ' pli' + (r.tricks[s] > 1 ? 's' : '') + (pts ? ' · ' + r.tricks[s] * pts + ' pts' : '') + '</span><span>' + r.hands[s].length + ' carte' + (r.hands[s].length > 1 ? 's' : '') + '</span></div>' +
       objLine(g, s) + mini + '</article>';
   }
@@ -1300,34 +1317,59 @@ td.lead, th.lead { color: var(--fg); }
       '<div class="seatstrip">' + seats + '</div>' +
       '<div class="trick" aria-live="polite">' + trickHTML(g) + '</div>' +
       '<p class="msg" role="status">' + messageText(g) + '</p>' + actions +
-      '<section class="mine" style="--deck:' + mm.color + '" aria-label="Votre main"><h2>' + esc(g.names[h]) + ' · ' + esc(mm.name) + '</h2>' +
-      '<p class="rule">' + esc(A.rulesText(myDeck, g.settings, n)) + '</p>' + objLine(g, h) +
+      '<section class="mine" style="--deck:' + mm.color + '" aria-label="Votre main"><div class="minehead"><span class="sart big">' + artHTML(myDeck) + '</span><div class="minetxt"><h2>' + esc(g.names[h]) + ' · ' + esc(mm.name) + '</h2>' +
+      '<p class="rule">' + esc(A.rulesText(myDeck, g.settings, n)) + '</p>' + objLine(g, h) + '</div></div>' +
       '<div class="hand">' + hand + '</div></section></section>' + scoreHTML(g) + '</div></main>';
   }
 
   // ---------- fenêtres ----------
+  function idcardHTML(id) {
+    var set = ui.g ? ui.g.settings : ui.cfg.settings, n = ui.g ? ui.g.n : ui.cfg.n, m = A.META[id];
+    var deck = A.buildDeck(id, set, n).map(function (c) { return cardHTML(c); }).join('');
+    return '<article class="idcard" style="--deck:' + m.color + '"><h3>' + esc(m.name) + '</h3>' +
+      '<p class="idtxt">' + esc(A.rulesText(id, set, n)) + '</p><div class="idart">' + artHTML(id) + '</div>' +
+      '<div class="idcards">' + deck + '</div></article>';
+  }
+  function pickBar(id) {
+    if (ui.pickSeat == null) return '';
+    var c = ui.cfg, i = ui.pickSeat, who = c.names[i] || NAMES[i];
+    var taken = c.decks.slice(0, c.n).indexOf(id);
+    var note = id === c.decks[i] ? 'Deck actuel de ' + esc(who) + '.' : taken >= 0 ? 'Pris par ' + esc(c.names[taken] || NAMES[taken]) + ' : vous échangerez vos decks.' : '';
+    return '<div class="pickbar"><p class="muted">' + note + '</p><button type="button" class="btn primary" data-act="pickConfirm" id="pick-ok">Choisir ' + esc(A.META[id].name) + '</button></div>';
+  }
+  function deckDetail() { return idcardHTML(ui.deckSel) + pickBar(ui.deckSel); }
   function rulesOverlay() {
-    var set = ui.g ? ui.g.settings : ui.cfg.settings, n = ui.g ? ui.g.n : ui.cfg.n;
-    function cards(ids) {
-      return '<div class="idgrid">' + ids.map(function (id) {
-        var m = A.META[id];
-        var deck = A.buildDeck(id, set, n).map(function (c) { return cardHTML(c); }).join('');
-        return '<article class="idcard" style="--deck:' + m.color + '"><h3>' + esc(m.name) + '</h3>' +
-          '<p class="idtxt">' + esc(A.rulesText(id, set, n)) + '</p><div class="idart">' + artHTML(id) + '</div>' +
-          '<div class="idcards">' + deck + '</div></article>';
+    var c = ui.cfg, picking = ui.pickSeat != null;
+    if (!ui.deckSel) ui.deckSel = A.DECK_ORDER[0];
+    function tiles(ids) {
+      return '<div class="tilegrid">' + ids.map(function (id) {
+        var m = A.META[id], note = '';
+        if (picking) {
+          var t = c.decks.slice(0, c.n).indexOf(id);
+          note = t === ui.pickSeat ? 'Votre deck' : t >= 0 ? esc(c.names[t] || NAMES[t]) : '';
+        }
+        return '<button type="button" class="dtile" id="tile-' + id + '" data-act="deckpick" data-id="' + id + '" aria-pressed="' + (id === ui.deckSel) + '" style="--deck:' + m.color + '">' +
+          '<span class="sart big">' + artHTML(id) + '</span><b>' + esc(m.name) + '</b>' + (note ? '<small>' + note + '</small>' : '') + '</button>';
       }).join('') + '</div>';
     }
     return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-rules"><div class="modal wide">' +
-      '<div class="row" style="justify-content:space-between;align-items:center"><h2 id="ov-rules">Les decks</h2><button type="button" class="btn" data-act="closeOverlay" id="ov-close">Fermer</button></div>' +
-      '<h3 class="sub" style="margin-top:0">Decks de base</h3>' + cards(A.BASE_DECKS) +
-      '<h3 class="sub">Decks complémentaires</h3>' + cards(A.EXTRA_DECKS) + '</div></div>';
+      '<div class="row" style="justify-content:space-between;align-items:center"><h2 id="ov-rules">' + (picking ? 'Choisir le deck de ' + esc(c.names[ui.pickSeat] || NAMES[ui.pickSeat]) : 'Les decks') + '</h2><button type="button" class="btn" data-act="closeOverlay" id="ov-close">' + (picking ? 'Annuler' : 'Fermer') + '</button></div>' +
+      '<div class="decklayout"><div class="gallery"><h3 class="sub" style="margin-top:0">Decks de base</h3>' + tiles(A.BASE_DECKS) +
+      '<h3 class="sub">Decks complémentaires</h3>' + tiles(A.EXTRA_DECKS) + '</div>' +
+      '<div class="detailcol" id="deckdetail" aria-live="polite">' + deckDetail() + '</div></div></div></div>';
+  }
+  function updateDeckDetail(id) {
+    ui.deckSel = id;
+    var d = document.getElementById('deckdetail'); if (d) d.innerHTML = deckDetail();
+    Array.prototype.forEach.call(document.querySelectorAll('.dtile'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-id') === id)); });
+    if (d && window.innerWidth < 820 && d.scrollIntoView) { try { d.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
   }
 
   function roundEndOverlay() {
     var g = ui.g, res = ui.results;
     var rows = res.map(function (x) {
       var obj = !x.hasObjective ? '–' : x.achieved ? '<span class="ok">✓ +' + x.bonus + '</span>' : '<span class="bad">✗</span> <small class="muted">' + esc(x.objText) + '</small>';
-      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td>' + esc(A.META[x.deck].name) + '</td><td>' + x.tricks + '</td><td>' + x.base + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
+      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td><span class="dcell"><span class="sart xs" style="--deck:' + A.META[x.deck].color + '">' + artHTML(x.deck) + '</span>' + esc(A.META[x.deck].name) + '</span></td><td>' + x.tricks + '</td><td>' + x.base + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
     }).join('');
     var last = g.round + 1 >= g.n;
     return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-end"><div class="modal">' +
@@ -1476,7 +1518,7 @@ td.lead, th.lead { color: var(--fg); }
     clearTimeout(ui.timer);
     ui.g = A.newGame({ names: names, decks: decks, settings: c.settings, human: 0 });
     A.startRound(ui.g);
-    ui.screen = 'game'; ui.overlay = null; ui.shown = null; ui.results = null; ui.wait = null; ui.targeting = null; ui.pending = null; ui.quitArmed = false;
+    ui.screen = 'game'; ui.overlay = null; ui.pickSeat = null; ui.shown = null; ui.results = null; ui.wait = null; ui.targeting = null; ui.pending = null; ui.quitArmed = false;
     render();
     step();
   }
@@ -1491,13 +1533,13 @@ td.lead, th.lead { color: var(--fg); }
   }
 
   function closeRules() {
-    ui.overlay = null;
+    ui.overlay = null; ui.pickSeat = null;
     render();
     if (ui.pending) { var f = ui.pending; ui.pending = null; f(); }
   }
   function toSetup() {
     clearTimeout(ui.timer);
-    ui.pending = null; ui.quitArmed = false; ui.overlay = null; ui.screen = 'setup'; ui.shown = null; ui.wait = null; ui.targeting = null;
+    ui.pending = null; ui.quitArmed = false; ui.overlay = null; ui.pickSeat = null; ui.screen = 'setup'; ui.shown = null; ui.wait = null; ui.targeting = null;
     render();
   }
 
@@ -1524,7 +1566,18 @@ td.lead, th.lead { color: var(--fg); }
       case 'reset':
         c.settings = A.defaults(); render(); break;
       case 'rules':
+        ui.pickSeat = null;
+        ui.deckSel = ui.g && ui.screen !== 'setup' ? ui.g.cur.deckOf[ui.g.human] : c.decks[0];
         ui.overlay = 'rules'; render(); break;
+      case 'pick':
+        ui.pickSeat = +t.getAttribute('data-i'); ui.deckSel = c.decks[ui.pickSeat];
+        ui.overlay = 'rules'; render(); break;
+      case 'deckpick':
+        updateDeckDetail(t.getAttribute('data-id')); break;
+      case 'pickConfirm':
+        var si = ui.pickSeat, want = ui.deckSel, j = c.decks.indexOf(want);
+        if (si != null && want) { var tmp = c.decks[si]; c.decks[si] = want; if (j >= 0 && j !== si) c.decks[j] = tmp; }
+        ui.overlay = null; ui.pickSeat = null; render('deckbtn-' + si); break;
       case 'closeOverlay':
         closeRules(); break;
       case 'quit':
@@ -1563,12 +1616,6 @@ td.lead, th.lead { color: var(--fg); }
 
   app.addEventListener('change', function (e) {
     var t = e.target, c = ui.cfg;
-    if (t.getAttribute('data-act') === 'deck') {
-      var i = +t.getAttribute('data-i'), want = t.value, j = c.decks.indexOf(want);
-      var tmp = c.decks[i]; c.decks[i] = want; c.decks[j] = tmp;
-      render('deck-' + i);
-      return;
-    }
     var path = t.getAttribute('data-path');
     if (path && t.type === 'checkbox') setPath(c.settings, path, t.checked);
     else if (path && t.tagName === 'SELECT') { setPath(c.settings, path, t.value); render(t.id); }
