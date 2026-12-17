@@ -257,6 +257,30 @@ td.lead, th.lead { color: var(--fg); }
   .idcard { --idcw: 36px; padding: 14px 12px; }
 }
 
+.idpop { position: fixed; z-index: 100; pointer-events: none; }
+[data-tip] { cursor: help; }
+
+.card.split { position: relative; overflow: hidden; }
+.card.split::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 1px)); opacity: .6; }
+.card.split .sp { position: absolute; display: block; line-height: 1; }
+.card.split .sp.j { top: 16%; left: 8%; width: 44%; }
+.card.split .sp.j .ico { width: 100%; }
+.card.split .sp.n { bottom: 7%; right: 11%; font-size: calc(var(--cw) * .4); font-weight: 800; letter-spacing: -.03em; }
+
+.hround { border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; background: var(--surface2); }
+.hround > summary { cursor: pointer; padding: 10px 14px; font-family: var(--f-display); font-weight: 700; }
+.hlist { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 10px; }
+.hrow { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.hhead { font-size: 14px; }
+.hplays { display: flex; flex-wrap: wrap; gap: 10px; }
+.hp { margin: 0; display: grid; justify-items: center; gap: 3px; font-size: 11px; text-align: center; max-width: 64px; }
+.hp figcaption { display: grid; line-height: 1.15; } .hp small { color: var(--muted); }
+.hp.win .card { outline: 3px solid #22a35a; outline-offset: 1px; }
+.hp.dead .card { opacity: .45; } .hp.dead .card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1.5px), #d54343 calc(50% - 1.5px), #d54343 calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
+.hp.ign .card { opacity: .5; }
+.hnotes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
+.hnotes b { color: var(--fg); } .hwin { color: var(--fg); }
+
 </style>
 <div id="app"></div>
 <script>
@@ -330,7 +354,9 @@ td.lead, th.lead { color: var(--fg); }
 
   var STRAT_NEXT = { 1: [9, 8], 2: [7, 6], 3: [5, 4], 4: [2, 9], 5: [8, 0], 6: [6, 7], 7: [0, 5], 8: [2, 3], 9: [4, 1], 0: [3, 1] };
 
-  function buildDeck(id, settings, n) {
+  function foolNeed(n) { return Math.max(2, (n || 4) - 2); }
+
+  function buildDeck(id, settings, n, tpl) {
     var c = [], i;
     var set = settings || DEFAULTS;
     switch (id) {
@@ -352,8 +378,8 @@ td.lead, th.lead { color: var(--fg); }
         });
         break;
       case 'saboteur':
-        [5, 5, 0, 'B', 'B', 'B', 'B', 'B', 7, 7, 12, 12].forEach(function (v, k) {
-          if (v === 'B') c.push(mk(id, k, { kind: 'bomb', v: 0 }));
+        [5, 5, 0, 'B', 'B', 'B', 'B', 'B', 7, 7, 11, 11].forEach(function (v, k) {
+          if (v === 'B') c.push(mk(id, k, { kind: 'bomb', v: -1 }));
           else c.push(num(id, k, v));
         });
         break;
@@ -361,8 +387,10 @@ td.lead, th.lead { color: var(--fg); }
         var jc = set.justiceCount > 0 ? set.justiceCount : Math.max(1, (n || 4) - 1);
         jc = Math.min(12, jc);
         for (i = 0; i < 12; i++) {
-          if (i < jc) c.push(mk(id, i, { kind: 'justice', v: 0 }));
-          else { var bv = (i - jc) % 2 === 0 ? 6 : 5; c.push(num(id, i, bv)); }
+          var bv = [6, 5, 6, 6, 5, 6, 5, 6, 5, 6, 7, 6][i];
+          if (tpl && (i === 3 || i === 4)) c.push(mk(id, i, { kind: 'split', v: bv, num: bv, label: String(bv) }));
+          else if (i < jc) c.push(mk(id, i, { kind: 'justice', v: -1 }));
+          else c.push(num(id, i, bv));
         }
         break;
       case 'stratege':
@@ -408,20 +436,20 @@ td.lead, th.lead { color: var(--fg); }
     var jc = set.justiceCount > 0 ? set.justiceCount : Math.max(1, (n || 4) - 1);
     switch (id) {
       case 'bras': return 'Cartes de 0 à 11. Chaque pli rapporte ' + tp.bras + ' points. En cas d’égalité, il l’emporte seul.';
-      case 'justicier': return 'Ses ' + jc + ' cartes justice valent 0, les autres valent 5 ou 6. Il marque ' + b.justicier + ' points si chaque autre joueur remporte au moins une carte justice dans ses plis.' + ' Pli : ' + tp.justicier + ' points.';
+      case 'justicier': return 'Cartes justice (valeur −1) : les 3 premières, la 4e carte est une justice ou un 6, la 5e une justice ou un 5, selon le nombre de joueurs (ici ' + jc + ' justice). Les autres valent 5, 6 ou 7. Il marque ' + b.justicier + ' points si chaque autre joueur remporte au moins une carte justice dans ses plis.' + ' Pli : ' + tp.justicier + ' points.';
       case 'maitre': return 'Cartes de 1 à 12, le deck standard. Chaque pli rapporte ' + tp.maitre + ' points.';
-      case 'fou': return 'Quatre 6, quatre 5 et quatre 0. Chaque pli rapporte ' + tp.fou + ' points.';
+      case 'fou': return 'Quatre 6, quatre 5 et quatre 0. Il ne gagne jamais par la valeur de sa carte : il remporte le pli seulement si cette valeur y est représentée au moins ' + foolNeed(n) + ' fois (2 fois à 4 joueurs, 3 à 5, 4 à 6), la sienne comprise ; sinon les autres cartes se disputent le pli. Pli : ' + tp.fou + ' points.';
       case 'parieur': return 'Quatre cartes fortes (8, 8, 9, 9), le reste est faible. Chaque pli rapporte ' + tp.parieur + ' points.';
       case 'chanceux': return 'Cartes de 0 à 11, dont cinq portent un trèfle. Il marque ' + b.chanceux + ' points s’il a remporté au moins 2 cartes trèfle. Pli : ' + tp.chanceux + ' point(s).';
       case 'stratege': return 'Chaque carte annonce deux cartes (↗ et ↘) : la suivante doit être l’une des deux. Si elles sont déjà jouées, il choisit librement. Pli : ' + tp.stratege + ' points.';
-      case 'saboteur': return 'Cinq bombes de valeur 0. Il marque ' + b.saboteur + ' points si un joueur remporte 3 bombes dans ses plis. Pli : ' + tp.saboteur + ' point(s).';
+      case 'saboteur': return 'Cinq bombes de valeur −1. Il marque ' + b.saboteur + ' points si un joueur remporte 3 bombes dans ses plis. Pli : ' + tp.saboteur + ' point(s).';
       case 'atout': return set.atoutMode === 'all'
         ? 'Toutes ses cartes sont atout et battent les autres decks. Pli : ' + tp.atout + ' points.'
         : 'Chaque manche, une couleur d’atout est tirée : ses trois cartes de cette couleur battent toutes les cartes sans atout. Pli : ' + tp.atout + ' points.';
       case 'fantome': return 'Trois cartes fantôme (valeur 0). Si une carte fantôme est jouée, le pli est ignoré : personne ne le remporte, les cartes sont écartées et le même joueur relance. Pli : ' + tp.fantome + ' points.';
       case 'destructeur': return 'Quand il joue l’un de ses quatre destructeurs (6, 6, 7, 7), il peut retirer de la manche une autre carte déjà jouée dans le pli en cours. Pli : ' + tp.destructeur + ' points.';
       case 'copieur': return 'Ses huit cartes X+1 valent la carte du joueur de droite (flèche →) ou de gauche (flèche ←), plus 1. Les places sont celles de la table, en cercle. Si le voisin n’a plus de carte dans le pli, X vaut 0. Pli : ' + tp.copieur + ' points.';
-      case 'equilibriste': return 'Quand il joue l’un de ses cinq 6 (⊕), la valeur la plus haute du pli est ignorée, la sienne comprise si son 6 est le plus haut. Pli : ' + tp.equilibriste + ' points.';
+      case 'equilibriste': return 'Quand il joue l’un de ses cinq 6 (⊕), la valeur la plus haute du pli est ignorée, la sienne comprise si son 6 est le plus haut. L’atout n’est pas pris en compte pour trouver cette valeur. Pli : ' + tp.equilibriste + ' points.';
       case 'furtif': return 'Cartes de 0 à 11. Quand il remporte un pli, il choisit quel joueur, lui compris, joue en premier au pli suivant. Pli : ' + tp.furtif + ' points.';
       case 'ancre': return 'Après un pli qu’il a remporté, il peut laisser sa carte en place : elle compte à nouveau au pli suivant. En échange, il défausse une carte de sa main à la place d’en jouer une. Pas après le dernier pli. Pli : ' + tp.ancre + ' points.';
     }
@@ -440,6 +468,7 @@ td.lead, th.lead { color: var(--fg); }
       round: -1,
       totals: new Array(n).fill(0),
       history: [],
+      log: [],
       cur: null
     };
   }
@@ -478,7 +507,7 @@ td.lead, th.lead { color: var(--fg); }
   }
 
   // ---------- résolution d'un pli ----------
-  function clonePlay(p) { return { seat: p.seat, card: p.card, destroyed: !!p.destroyed, anchored: !!p.anchored }; }
+  function clonePlay(p) { return { seat: p.seat, card: p.card, destroyed: !!p.destroyed, destroyedBy: p.destroyedBy == null ? -1 : p.destroyedBy, anchored: !!p.anchored }; }
 
   function copySource(g, plays, i) {
     var p = plays[i];
@@ -510,21 +539,33 @@ td.lead, th.lead { color: var(--fg); }
     function key(k) { return (isTrump(g, plays[k].card) ? 1000 : 0) + vals[k]; }
     for (i = 0; i < plays.length; i++) {
       if (!live(i) || plays[i].card.power !== 'balance') continue;
-      var best = -1, top = [], rest = 0;
-      for (j = 0; j < plays.length; j++) if (live(j)) best = Math.max(best, key(j));
+      var best = -Infinity, top = [], rest = 0;
+      // L'équilibriste ne tient pas compte de l'atout : seule la valeur des cartes compte ici.
+      for (j = 0; j < plays.length; j++) if (live(j)) best = Math.max(best, vals[j]);
       for (j = 0; j < plays.length; j++) {
         if (!live(j)) continue;
-        if (key(j) === best) top.push(j); else rest++;
+        if (vals[j] === best) top.push(j); else rest++;
       }
       // Si toutes les cartes du pli sont à égalité au plus haut, rien n'est ignoré.
       if (rest > 0) top.forEach(function (j) { if (ignored.indexOf(j) < 0) ignored.push(j); });
     }
-    var maxK = -1, win = -1;
+    // La valeur de la carte du fou ne lui fait jamais gagner le pli : seule la règle du fou (plus bas) le peut.
+    var maxK = -Infinity, win = -1, pass, k;
+    for (pass = 0; pass < 2 && win < 0; pass++) {
+      for (i = 0; i < plays.length; i++) {
+        if (!live(i) || ignored.indexOf(i) >= 0) continue;
+        if (pass === 0 && plays[i].card.deck === 'fou') continue;
+        k = key(i);
+        if (k > maxK) { maxK = k; win = i; }
+        else if (k === maxK && plays[i].card.deck === 'bras' && plays[win].card.deck !== 'bras') win = i;
+      }
+    }
+    // Le fou l'emporte si la valeur de sa carte est représentée assez de fois dans le pli.
     for (i = 0; i < plays.length; i++) {
-      if (!live(i) || ignored.indexOf(i) >= 0) continue;
-      var k = key(i);
-      if (k > maxK) { maxK = k; win = i; }
-      else if (k === maxK && plays[i].card.deck === 'bras' && plays[win].card.deck !== 'bras') win = i;
+      if (!live(i) || ignored.indexOf(i) >= 0 || plays[i].card.deck !== 'fou') continue;
+      var same = 0;
+      for (j = 0; j < plays.length; j++) if (live(j) && ignored.indexOf(j) < 0 && vals[j] === vals[i]) same++;
+      if (same >= foolNeed(g.n)) { win = i; res.fouRule = true; res.fouVal = vals[i]; res.fouCount = same; }
     }
     res.winIdx = win;
     res.winner = win >= 0 ? plays[win].seat : -1;
@@ -564,7 +605,7 @@ td.lead, th.lead { color: var(--fg); }
       if (!target || target.destroyed) return null;
     }
     r.hands[seat] = r.hands[seat].filter(function (c) { return c !== card; });
-    if (target) target.destroyed = true;
+    if (target) { target.destroyed = true; target.destroyedBy = seat; }
     r.plays.push({ seat: seat, card: card, destroyed: false, anchored: false });
     r.last[seat] = card;
     r.turn = (seat + 1) % g.n;
@@ -620,6 +661,8 @@ td.lead, th.lead { color: var(--fg); }
         res.nextLeader = r.leader;
       }
     }
+    res.round = g.round; res.trump = r.trump;
+    (g.log = g.log || []).push(res);
     r.lastTrick = res;
     r.plays = [];
     r.trickNo++;
@@ -707,7 +750,7 @@ td.lead, th.lead { color: var(--fg); }
       return t;
     }
     if (resolvePlays(g, trial(-1)).winner === seat) return -1;
-    var best = -1, bestKey = -1;
+    var best = -1, bestKey = -Infinity;
     for (var i = 0; i < plays.length; i++) {
       if (plays[i].destroyed) continue;
       if (resolvePlays(g, trial(i)).winner === seat) {
@@ -1059,6 +1102,7 @@ td.lead, th.lead { color: var(--fg); }
   // ---------- cartes ----------
   function cardLabel(c) {
     if (c.kind === 'justice') return 'Carte justice';
+    if (c.kind === 'split') return 'Carte justice ou ' + c.label + ', selon le nombre de joueurs';
     if (c.kind === 'bomb') return 'Bombe';
     if (c.kind === 'copy') return 'Carte copieur : valeur du joueur de ' + (c.dir === 'R' ? 'droite' : 'gauche') + ' plus 1';
     var s = 'Carte ' + c.label;
@@ -1079,6 +1123,7 @@ td.lead, th.lead { color: var(--fg); }
     var st = '--deck:' + m.color + (o.cw ? ';--cw:' + o.cw : '');
     var body, extra = '';
     if (c.kind === 'justice') body = ICON_J;
+    else if (c.kind === 'split') { cls += ' split'; body = '<span class="sp j">' + ICON_J + '</span><span class="sp n">' + esc(c.label) + '</span>'; }
     else if (c.kind === 'bomb') body = ICON_B;
     else if (c.kind === 'copy') body = '<span class="num sm">X+1</span>';
     else body = '<span class="num' + (c.dim ? ' dim' : '') + '">' + esc(c.label) + '</span>';
@@ -1200,7 +1245,7 @@ td.lead, th.lead { color: var(--fg); }
       mini = '<div class="mini">' + r.hands[s].map(function (c) { return cardHTML(c); }).join('') + '</div>';
     }
     return '<article class="seat' + (turn ? ' turn' : '') + '" style="--deck:' + m.color + '">' +
-      '<header class="seathead"><span class="sart sm">' + artHTML(deck) + '</span><span class="who"><strong>' + esc(g.names[s]) + '</strong><span class="deckname">' + esc(m.name) + '</span></span></header>' +
+      '<header class="seathead"><span class="sart sm" data-tip="' + deck + '" tabindex="0">' + artHTML(deck) + '</span><span class="who"><strong>' + esc(g.names[s]) + '</strong><span class="deckname">' + esc(m.name) + '</span></span></header>' +
       '<div class="meta"><span>' + r.tricks[s] + ' pli' + (r.tricks[s] > 1 ? 's' : '') + (pts ? ' · ' + r.tricks[s] * pts + ' pts' : '') + '</span><span>' + r.hands[s].length + ' carte' + (r.hands[s].length > 1 ? 's' : '') + '</span></div>' +
       objLine(g, s) + mini + '</article>';
   }
@@ -1312,12 +1357,12 @@ td.lead, th.lead { color: var(--fg); }
     return '<main class="wrap game"><div class="topbar"><div class="status"><h1 class="brand">Asybattle</h1>' +
       '<span class="chip">Manche ' + (g.round + 1) + ' sur ' + n + '</span><span class="chip">Pli ' + trickNo + ' sur ' + A.TRICKS + '</span>' + trump + '</div>' +
       '<div class="tools"><button type="button" class="btn sm" data-act="fast" aria-pressed="' + ui.cfg.fast + '">Rapide</button>' +
-      '<button type="button" class="btn sm" data-act="rules">Decks</button><button type="button" class="btn sm" data-act="quit">' + (ui.quitArmed ? 'Confirmer l’abandon' : 'Quitter') + '</button></div></div>' +
+      '<button type="button" class="btn sm" data-act="history">Historique</button><button type="button" class="btn sm" data-act="rules">Decks</button><button type="button" class="btn sm" data-act="quit">' + (ui.quitArmed ? 'Confirmer l’abandon' : 'Quitter') + '</button></div></div>' +
       '<div class="layout"><section class="board" aria-label="Table de jeu">' +
       '<div class="seatstrip">' + seats + '</div>' +
       '<div class="trick" aria-live="polite">' + trickHTML(g) + '</div>' +
       '<p class="msg" role="status">' + messageText(g) + '</p>' + actions +
-      '<section class="mine" style="--deck:' + mm.color + '" aria-label="Votre main"><div class="minehead"><span class="sart big">' + artHTML(myDeck) + '</span><div class="minetxt"><h2>' + esc(g.names[h]) + ' · ' + esc(mm.name) + '</h2>' +
+      '<section class="mine" style="--deck:' + mm.color + '" aria-label="Votre main"><div class="minehead"><span class="sart big" data-tip="' + myDeck + '" tabindex="0">' + artHTML(myDeck) + '</span><div class="minetxt"><h2>' + esc(g.names[h]) + ' · ' + esc(mm.name) + '</h2>' +
       '<p class="rule">' + esc(A.rulesText(myDeck, g.settings, n)) + '</p>' + objLine(g, h) + '</div></div>' +
       '<div class="hand">' + hand + '</div></section></section>' + scoreHTML(g) + '</div></main>';
   }
@@ -1325,7 +1370,7 @@ td.lead, th.lead { color: var(--fg); }
   // ---------- fenêtres ----------
   function idcardHTML(id) {
     var set = ui.g ? ui.g.settings : ui.cfg.settings, n = ui.g ? ui.g.n : ui.cfg.n, m = A.META[id];
-    var deck = A.buildDeck(id, set, n).map(function (c) { return cardHTML(c); }).join('');
+    var deck = A.buildDeck(id, set, n, true).map(function (c) { return cardHTML(c); }).join('');
     return '<article class="idcard" style="--deck:' + m.color + '"><h3>' + esc(m.name) + '</h3>' +
       '<p class="idtxt">' + esc(A.rulesText(id, set, n)) + '</p><div class="idart">' + artHTML(id) + '</div>' +
       '<div class="idcards">' + deck + '</div></article>';
@@ -1365,11 +1410,71 @@ td.lead, th.lead { color: var(--fg); }
     if (d && window.innerWidth < 820 && d.scrollIntoView) { try { d.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
   }
 
+  // ---------- historique des plis ----------
+  function cardShort(c) {
+    if (c.kind === 'justice') return 'justice';
+    if (c.kind === 'bomb') return 'bombe';
+    if (c.kind === 'copy') return 'X+1';
+    return c.label + (c.suit ? A.SUIT_SYM[c.suit] : '');
+  }
+  function trickNotes(g, t) {
+    var nm = function (s) { return '<b>' + esc(g.names[s]) + '</b>'; }, out = [], i;
+    var deckOf = function (p) { return A.META[p.card.deck].name; };
+    if (t.void) {
+      t.plays.forEach(function (p) {
+        if (p.card.power === 'ghost' && !p.destroyed) out.push(nm(p.seat) + ' joue un fantôme : le pli est annulé, toutes les cartes sont écartées.');
+      });
+      out.push(nm(t.leader) + ' relance le pli suivant.');
+      return out;
+    }
+    t.plays.forEach(function (p, k) {
+      if (p.anchored) out.push('La carte de ' + nm(p.seat) + ' (' + esc(cardShort(p.card)) + ') était restée en place depuis le pli précédent.');
+      if (p.destroyed) out.push(nm(p.destroyedBy) + ' (destructeur) retire la carte ' + esc(cardShort(p.card)) + ' de ' + nm(p.seat) + '.');
+      if (p.card.power === 'copy') {
+        var src = t.copyFrom[k];
+        out.push(nm(p.seat) + ' (copieur) copie ' + (src >= 0 ? 'la carte ' + esc(cardShort(t.plays[src].card)) + ' de ' + nm(t.plays[src].seat) + ' : valeur ' + t.vals[k] : 'personne : valeur ' + t.vals[k]) + '.');
+      }
+    });
+    if (t.ignored.length) {
+      out.push('Équilibriste : valeur la plus haute ignorée (' + t.ignored.map(function (k) { return nm(t.plays[k].seat) + ' ' + esc(cardShort(t.plays[k].card)); }).join(', ') + ').');
+    }
+    var w = t.plays[t.winIdx], why;
+    if (t.fouRule) why = 'règle du fou : la valeur ' + t.fouVal + ' est représentée ' + t.fouCount + ' fois';
+    else if (w && w.card.suit && (g.settings.atoutMode === 'all' || w.card.suit === t.trump)) why = 'atout ' + A.SUIT_SYM[w.card.suit];
+    else why = 'valeur la plus forte (' + (w ? t.vals[t.winIdx] : '') + ')';
+    out.push('<span class="hwin">' + nm(t.winner) + ' remporte le pli</span> : ' + why + '.');
+    if (t.anchorChoice) out.push(nm(t.anchorSeat) + ' (ancré) laisse sa carte en place et défausse ' + (t.discarded ? esc(cardShort(t.discarded)) : 'une carte') + ' de sa main.');
+    else if (t.anchorSeat >= 0) out.push(nm(t.anchorSeat) + ' (ancré) ne garde pas sa carte.');
+    if (t.chooserSeat >= 0 && t.nextLeader != null) out.push(nm(t.chooserSeat) + ' (furtif) choisit ' + nm(t.nextLeader) + ' pour mener.');
+    return out;
+  }
+  function historyOverlay() {
+    var g = ui.g, log = (g && g.log) || [], rounds = [], i;
+    log.forEach(function (t) { (rounds[t.round] = rounds[t.round] || []).push(t); });
+    var body = '';
+    for (i = rounds.length - 1; i >= 0; i--) {
+      if (!rounds[i]) continue;
+      var tricks = rounds[i].map(function (t) {
+        var plays = t.plays.map(function (p, k) {
+          var cls = 'hp' + (p.destroyed ? ' dead' : '') + (t.ignored.indexOf(k) >= 0 ? ' ign' : '') + (!t.void && k === t.winIdx ? ' win' : '');
+          return '<figure class="' + cls + '">' + cardHTML(p.card, { cw: '40px' }) + '<figcaption><b>' + esc(g.names[p.seat]) + '</b><small>' + esc(A.META[p.card.deck].short) + '</small></figcaption></figure>';
+        }).join('');
+        return '<li class="hrow"><div class="hhead"><b>Pli ' + (t.trickNo + 1) + '</b> · mène ' + esc(g.names[t.leader]) + '</div>' +
+          '<div class="hplays">' + plays + '</div><ul class="hnotes">' + trickNotes(g, t).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></li>';
+      }).join('');
+      body += '<details class="hround"' + (i === rounds.length - 1 ? ' open' : '') + '><summary>Manche ' + (i + 1) + ' · ' + rounds[i].length + ' pli' + (rounds[i].length > 1 ? 's' : '') + '</summary><ol class="hlist">' + tricks + '</ol></details>';
+    }
+    if (!body) body = '<p class="muted">Aucun pli joué pour l’instant.</p>';
+    return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-hist"><div class="modal wide">' +
+      '<div class="row" style="justify-content:space-between;align-items:center"><h2 id="ov-hist">Historique des plis</h2><button type="button" class="btn" data-act="closeOverlay" id="ov-close">Fermer</button></div>' +
+      '<p class="muted">Cartes dans l’ordre où elles ont été jouées. Contour vert : carte gagnante · barrée : détruite · estompée : ignorée.</p>' + body + '</div></div>';
+  }
+
   function roundEndOverlay() {
     var g = ui.g, res = ui.results;
     var rows = res.map(function (x) {
       var obj = !x.hasObjective ? '–' : x.achieved ? '<span class="ok">✓ +' + x.bonus + '</span>' : '<span class="bad">✗</span> <small class="muted">' + esc(x.objText) + '</small>';
-      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td><span class="dcell"><span class="sart xs" style="--deck:' + A.META[x.deck].color + '">' + artHTML(x.deck) + '</span>' + esc(A.META[x.deck].name) + '</span></td><td>' + x.tricks + '</td><td>' + x.base + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
+      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td><span class="dcell"><span class="sart xs" data-tip="' + x.deck + '" tabindex="0" style="--deck:' + A.META[x.deck].color + '">' + artHTML(x.deck) + '</span>' + esc(A.META[x.deck].name) + '</span></td><td>' + x.tricks + '</td><td>' + x.base + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
     }).join('');
     var last = g.round + 1 >= g.n;
     return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-end"><div class="modal">' +
@@ -1391,14 +1496,16 @@ td.lead, th.lead { color: var(--fg); }
     var top = order.filter(function (o) { return o.t === order[0].t; }).map(function (o) { return esc(g.names[o.i]); });
     return '<main class="wrap"><header class="hero"><h1>Asybattle</h1><p class="lede">' + (top.length > 1 ? 'Égalité en tête : ' + top.join(' et ') : top[0] + ' remporte la partie') + '.</p></header>' +
       '<section class="panel" aria-labelledby="h-rank"><h2 id="h-rank">Classement final</h2><ol class="rank">' + items + '</ol>' +
-      '<div class="actions" style="margin-top:16px"><button type="button" class="btn primary" data-act="again">Rejouer avec les mêmes réglages</button><button type="button" class="btn" data-act="toSetup">Modifier les réglages</button><button type="button" class="btn" data-act="rules">Voir les decks</button></div></section>' +
+      '<div class="actions" style="margin-top:16px"><button type="button" class="btn primary" data-act="again">Rejouer avec les mêmes réglages</button><button type="button" class="btn" data-act="toSetup">Modifier les réglages</button><button type="button" class="btn" data-act="history">Historique</button><button type="button" class="btn" data-act="rules">Voir les decks</button></div></section>' +
       '<p class="foot">© 2026 Yohann Lecarpentier</p></main>';
   }
 
   // ---------- rendu ----------
   function render(focusId) {
+    hidePop();
     var html = ui.screen === 'setup' ? renderSetup() : ui.screen === 'final' ? renderFinal() : renderGame();
     if (ui.overlay === 'rules') html += rulesOverlay();
+    else if (ui.overlay === 'history') html += historyOverlay();
     else if (ui.overlay === 'roundEnd') html += roundEndOverlay();
     app.innerHTML = html;
     var target = null;
@@ -1417,7 +1524,7 @@ td.lead, th.lead { color: var(--fg); }
     clearTimeout(ui.timer);
     ui.pending = null;
     ui.timer = setTimeout(function () {
-      if (ui.overlay === 'rules') { ui.pending = fn; return; }
+      if (ui.overlay === 'rules' || ui.overlay === 'history') { ui.pending = fn; return; }
       fn();
     }, ms);
   }
@@ -1578,6 +1685,8 @@ td.lead, th.lead { color: var(--fg); }
         var si = ui.pickSeat, want = ui.deckSel, j = c.decks.indexOf(want);
         if (si != null && want) { var tmp = c.decks[si]; c.decks[si] = want; if (j >= 0 && j !== si) c.decks[j] = tmp; }
         ui.overlay = null; ui.pickSeat = null; render('deckbtn-' + si); break;
+      case 'history':
+        ui.overlay = 'history'; render(); break;
       case 'closeOverlay':
         closeRules(); break;
       case 'quit':
@@ -1614,6 +1723,25 @@ td.lead, th.lead { color: var(--fg); }
     }
   });
 
+  // Carte d'identité au survol (ou au focus) du visuel d'un deck
+  var pop = null;
+  function hidePop() { if (pop) { pop.remove(); pop = null; } }
+  function showPop(el) {
+    hidePop();
+    var id = el.getAttribute('data-tip'); if (!id || !A.META[id]) return;
+    pop = document.createElement('div'); pop.className = 'idpop'; pop.setAttribute('role', 'tooltip');
+    pop.innerHTML = idcardHTML(id);
+    document.body.appendChild(pop);
+    var r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var x = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+    var y = r.bottom + 8; if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 8);
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  }
+  app.addEventListener('mouseover', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) showPop(t); });
+  app.addEventListener('mouseout', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t && !t.contains(e.relatedTarget)) hidePop(); });
+  app.addEventListener('focusin', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) showPop(t); });
+  app.addEventListener('focusout', hidePop);
+
   app.addEventListener('change', function (e) {
     var t = e.target, c = ui.cfg;
     var path = t.getAttribute('data-path');
@@ -1633,7 +1761,7 @@ td.lead, th.lead { color: var(--fg); }
   }, true);
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && ui.overlay === 'rules') closeRules();
+    if (e.key === 'Escape' && (ui.overlay === 'rules' || ui.overlay === 'history')) closeRules();
   });
 
   window.__asy = { ui: ui, step: step, render: render, startGame: startGame };
