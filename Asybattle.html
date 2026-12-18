@@ -438,7 +438,7 @@ td.lead, th.lead { color: var(--fg); }
       case 'bras': return 'Cartes de 0 à 11. Chaque pli rapporte ' + tp.bras + ' points. En cas d’égalité, il l’emporte seul.';
       case 'justicier': return 'Cartes justice (valeur −1) : les 3 premières, la 4e carte est une justice ou un 6, la 5e une justice ou un 5, selon le nombre de joueurs (ici ' + jc + ' justice). Les autres valent 5, 6 ou 7. Il marque ' + b.justicier + ' points si chaque autre joueur remporte au moins une carte justice dans ses plis.' + ' Pli : ' + tp.justicier + ' points.';
       case 'maitre': return 'Cartes de 1 à 12, le deck standard. Chaque pli rapporte ' + tp.maitre + ' points.';
-      case 'fou': return 'Quatre 6, quatre 5 et quatre 0. Il ne gagne jamais par la valeur de sa carte : il remporte le pli seulement si cette valeur y est représentée au moins ' + foolNeed(n) + ' fois (2 fois à 4 joueurs, 3 à 5, 4 à 6), la sienne comprise ; sinon les autres cartes se disputent le pli. Pli : ' + tp.fou + ' points.';
+      case 'fou': return 'Quatre 6, quatre 5 et quatre 0. Il gagne normalement si sa carte est la plus forte, et il remporte aussi le pli si la valeur de sa carte y est représentée au moins ' + foolNeed(n) + ' fois (2 fois à 4 joueurs, 3 à 5, 4 à 6), la sienne comprise. Pli : ' + tp.fou + ' points.';
       case 'parieur': return 'Quatre cartes fortes (8, 8, 9, 9), le reste est faible. Chaque pli rapporte ' + tp.parieur + ' points.';
       case 'chanceux': return 'Cartes de 0 à 11, dont cinq portent un trèfle. Il marque ' + b.chanceux + ' points s’il a remporté au moins 2 cartes trèfle. Pli : ' + tp.chanceux + ' point(s).';
       case 'stratege': return 'Chaque carte annonce deux cartes (↗ et ↘) : la suivante doit être l’une des deux. Si elles sont déjà jouées, il choisit librement. Pli : ' + tp.stratege + ' points.';
@@ -549,12 +549,11 @@ td.lead, th.lead { color: var(--fg); }
       // Si toutes les cartes du pli sont à égalité au plus haut, rien n'est ignoré.
       if (rest > 0) top.forEach(function (j) { if (ignored.indexOf(j) < 0) ignored.push(j); });
     }
-    // La valeur de la carte du fou ne lui fait jamais gagner le pli : seule la règle du fou (plus bas) le peut.
+    // Le fou gagne soit normalement par sa valeur, soit par sa règle spéciale (plus bas).
     var maxK = -Infinity, win = -1, pass, k;
     for (pass = 0; pass < 2 && win < 0; pass++) {
       for (i = 0; i < plays.length; i++) {
         if (!live(i) || ignored.indexOf(i) >= 0) continue;
-        if (pass === 0 && plays[i].card.deck === 'fou') continue;
         k = key(i);
         if (k > maxK) { maxK = k; win = i; }
         else if (k === maxK && plays[i].card.deck === 'bras' && plays[win].card.deck !== 'bras') win = i;
