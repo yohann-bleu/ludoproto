@@ -1172,6 +1172,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
     fouPts: { 2: 5, 3: 4, 4: 3, 5: 6, 6: 14, 7: 30 }, // points d'un pli du fou selon le nombre de joueurs
     atoutMode: 'suit', // 'suit' : une couleur d'atout tirée à chaque manche ; 'all' : toutes les cartes de l'Atout sont atout
     atoutCloverCounts: false,
+    cloverPoint: false, // chaque carte à trèfle remportée vaut 1 point de manche
     aiSamples: 24
   };
 
@@ -1771,7 +1772,9 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
       var base = tricks * trickValue(g.settings, deck, g.n);
       var o = evalObjective(g, s);
       var bonus = o.has && o.achieved ? o.points : 0;
-      out.push({ seat: s, deck: deck, tricks: tricks, base: base, hasObjective: o.has, achieved: o.achieved,
+      var cl = g.settings.cloverPoint ? r.piles[s].filter(function (x) { return isClover(g, x.card); }).length : 0;
+      base += cl;
+      out.push({ seat: s, deck: deck, tricks: tricks, base: base, cloverPts: cl, hasObjective: o.has, achieved: o.achieved,
         objPoints: o.points, objText: o.text, bonus: bonus, total: base + bonus });
     }
     out.forEach(function (x) { g.totals[x.seat] += x.total; });
@@ -2575,6 +2578,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
       '<option value="suit"' + (s.atoutMode === 'suit' ? ' selected' : '') + '>Une couleur tirée à chaque manche</option>' +
       '<option value="all"' + (s.atoutMode === 'all' ? ' selected' : '') + '>Toutes les cartes de l’Atout sont atout</option></select></div>' +
       '<div class="field check"><input id="set-talionvis" type="checkbox" data-path="talionVisible"' + (s.talionVisible ? ' checked' : '') + '><label for="set-talionvis"><span>Cartes du talion visibles (sinon posées face cachée)</span></label></div>' +
+      '<div class="field check"><input id="set-cp" type="checkbox" data-path="cloverPoint"' + (s.cloverPoint ? ' checked' : '') + '><label for="set-cp"><span>Chaque carte à trèfle remportée vaut 1 point en fin de manche</span></label></div>' +
       '<div class="field check"><input id="set-clover" type="checkbox" data-path="atoutCloverCounts"' + (s.atoutCloverCounts ? ' checked' : '') + '><label for="set-clover"><span>Les trèfles de l’Atout comptent pour le chanceux</span></label></div>' +
       '<div class="field check"><input id="set-manual" type="checkbox" data-opt="manual"' + (c.manual ? ' checked' : '') + '><label for="set-manual"><span>Passer au pli suivant avec un bouton (sans le mode Rapide)</span></label></div>' +
       '<div class="field check"><input id="set-reveal" type="checkbox" data-opt="reveal"' + (c.reveal ? ' checked' : '') + '><label for="set-reveal"><span>Voir les mains des IA (mode test)</span></label></div>' +
@@ -2819,15 +2823,28 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
   }
 
   // ---------- fenêtres ----------
+  var QUICK = {
+    annonceur: 'Réussir le nombre de plis annoncés', justicier: 'Répartir les cartes « Justice »', maitre: 'Cartes de plis de 1 à 12',
+    fou: 'Empoche le pli si sa valeur est répétée x fois', bras: 'Remporte les égalités', parieur: 'Ses plis sont plus rentables',
+    chanceux: 'Collecter les trèfles à 4 feuilles', inverse: 'Objectif : ne gagner aucun pli', spoiler: 'Visualisation réduite',
+    equilibriste: 'Fait ignorer la valeur la plus haute', ancre: 'Carte pouvant être laissée en place',
+    furtif: 'Choisit le prochain joueur lorsqu’il gagne un pli', fantome: 'Peut annuler certains plis',
+    copieur: 'Copie et ajoute +1 aux valeurs voisines', stratege: 'Doit poser l’une des valeurs annoncées au pli suivant',
+    saboteur: 'Asséner x cartes poignards à un seul joueur', destructeur: 'Permet d’ignorer des cartes d’un pli',
+    adaptateur: 'Récupère les cartes des autres joueurs', grimpeur: 'Doit poser plus haut que le pli en cours',
+    atout: 'Une couleur d’atout tirée à chaque manche', neuf: 'Gagne un pli remporté par une valeur de 9',
+    volteface: 'Joue ses cartes face cachée'
+  };
+  function quickText(id, set, n) { return QUICK[id] || A.rulesText(id, set, n); }
   function idcardHTML(id) {
     var set = ui.g ? ui.g.settings : ui.cfg.settings, n = ui.g ? ui.g.n : ui.cfg.n, m = A.META[id];
     if (skin() !== 'classic') {
       return '<article class="idcard tron" style="--deck:' + m.color + '"><h3>' + esc(m.name) + '</h3>' +
-        '<div class="idart tron">' + trCard(id, true) + '</div><p class="idtxt">' + esc(A.rulesText(id, set, n)) + '</p></article>';
+        '<div class="idart tron">' + trCard(id, true) + '</div><p class="idtxt">' + esc(quickText(id, set, n)) + '</p></article>';
     }
     var deck = A.buildDeck(id, set, n, true).map(function (c) { return cardHTML(c); }).join('');
     return '<article class="idcard" style="--deck:' + m.color + '"><h3>' + esc(m.name) + '</h3>' +
-      '<div class="idart">' + artHTML(id) + '</div><p class="idtxt">' + esc(A.rulesText(id, set, n)) + '</p>' +
+      '<div class="idart">' + artHTML(id) + '</div><p class="idtxt">' + esc(quickText(id, set, n)) + '</p>' +
       '<div class="idcards">' + deck + '</div></article>';
   }
   function pickBar(id) {
@@ -2939,7 +2956,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
     var g = ui.g, res = ui.results;
     var rows = res.map(function (x) {
       var obj = !x.hasObjective ? '–' : x.achieved ? '<span class="ok">✓ +' + x.bonus + '</span>' : '<span class="bad">✗</span> <small class="muted">' + esc(x.objText) + '</small>';
-      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td><span class="dcell"><span class="sart xs" data-tip="' + x.deck + '" tabindex="0" style="--deck:' + A.META[x.deck].color + '">' + artHTML(x.deck) + '</span>' + esc(A.META[x.deck].name) + '</span></td><td>' + x.tricks + '</td><td>' + x.base + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
+      return '<tr><td>' + esc(g.names[x.seat]) + '</td><td><span class="dcell"><span class="sart xs" data-tip="' + x.deck + '" tabindex="0" style="--deck:' + A.META[x.deck].color + '">' + artHTML(x.deck) + '</span>' + esc(A.META[x.deck].name) + '</span></td><td>' + x.tricks + '</td><td>' + x.base + (x.cloverPts ? ' <small class="muted">(dont ' + x.cloverPts + ' 🍀)</small>' : '') + '</td><td style="white-space:normal">' + obj + '</td><td><b>' + x.total + '</b></td></tr>';
     }).join('');
     var last = g.round + 1 >= g.n;
     return '<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-end"><div class="modal">' +
