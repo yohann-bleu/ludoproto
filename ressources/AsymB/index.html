@@ -1167,6 +1167,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
       bras: 3, justicier: 3, maitre: 3, fou: 3, parieur: 6, chanceux: 3, stratege: 20, saboteur: 1, atout: 2,
       fantome: 5, destructeur: 3, copieur: 5, equilibriste: 4, ancre: 3, furtif: 3, inverse: 1, annonceur: 0, spoiler: 3, adaptateur: 3, grimpeur: 4, neuf: 3, volteface: 3
     },
+    talionVisible: false, // cartes du talion visibles (sinon face cachée)
     deckEdit: {}, // valeurs personnalisées par deck : { id: 'J,J,5,...' }
     fouPts: { 2: 5, 3: 4, 4: 3, 5: 6, 6: 14, 7: 30 }, // points d'un pli du fou selon le nombre de joueurs
     atoutMode: 'suit', // 'suit' : une couleur d'atout tirée à chaque manche ; 'all' : toutes les cartes de l'Atout sont atout
@@ -1379,7 +1380,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
     var jc = set.justiceCount > 0 ? set.justiceCount : Math.max(1, (n || 4) - 1);
     switch (id) {
       case 'bras': return 'Cartes de 0 à 11. Chaque pli rapporte ' + tp.bras + ' points. En cas d’égalité, il l’emporte seul.';
-      case 'justicier': return 'Ses cartes sont posées face cachée et révélées à la fin du pli. Cartes justice (valeur −1) : les 2 premières, puis les 4 suivantes (J/4, J/5, J/6, J/7) sont une justice ou la valeur indiquée selon le nombre de joueurs (ici ' + Math.max(2, jc) + ' justice). Les autres valent 4, 5, 6, 7, 8 et 9. Il marque ' + b.justicier + ' points si chaque autre joueur remporte au moins une carte justice dans ses plis.' + ' Pli : ' + tp.justicier + ' points.';
+      case 'justicier': return (set.talionVisible ? '' : 'Ses cartes sont posées face cachée et révélées à la fin du pli. ') + 'Cartes justice (valeur −1) : les 2 premières, puis les 4 suivantes (J/4, J/5, J/6, J/7) sont une justice ou la valeur indiquée selon le nombre de joueurs (ici ' + Math.max(2, jc) + ' justice). Les autres valent 4, 5, 6, 7, 8 et 9. Il marque ' + b.justicier + ' points si chaque autre joueur remporte au moins une carte justice dans ses plis.' + ' Pli : ' + tp.justicier + ' points.';
       case 'volteface': return 'Cartes de 0 à 11. Toutes ses cartes sont posées face cachée et révélées à la fin du pli. Chaque pli rapporte ' + tp.volteface + ' points.';
       case 'maitre': return 'Cartes de 1 à 12, le deck standard. Chaque pli rapporte ' + tp.maitre + ' points.';
       case 'fou': return 'Quatre 6, deux 5, deux 7, un 4 et trois 0. Il gagne normalement si sa carte est la plus forte, et il remporte aussi le pli si la valeur de sa carte y est représentée au moins ' + foolNeed(n) + ' fois (2 fois à 4 joueurs, 3 à 5, 4 à 6, 5 à 7), la sienne comprise. Pli : ' + trickValue(set, 'fou', n) + ' points à ' + n + ' joueurs.';
@@ -1608,7 +1609,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
     res.roundOver = r.trickNo + 1 >= TRICKS;
     res.anchorSeat = -1;
     res.recycleSeat = -1;
-    if (!res.void && !res.roundOver) {
+    if (!res.roundOver) {
       res.plays.forEach(function (p) { if (!p.destroyed && p.card.power === 'recycle') res.recycleSeat = p.seat; });
     }
     res.chooserSeat = !res.void && !res.roundOver && r.deckOf[res.winner] === 'furtif' ? res.winner : -1;
@@ -1624,6 +1625,10 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
   function recycleCands(g, res) {
     var out = [];
     if (!res || res.recycleSeat < 0) return out;
+    if (res.void) { // pli annulé : l'adapté reprend sa propre carte R
+      res.plays.forEach(function (p, k) { if (p.seat === res.recycleSeat && !p.pass) out.push(k); });
+      return out;
+    }
     res.plays.forEach(function (p, k) {
       if (p.destroyed || p.pass || p.seat === res.recycleSeat) return;
       if (res.anchorChoice && p.seat === res.anchorSeat) return;
@@ -1671,9 +1676,10 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
       var cands = recycleCands(g, res);
       if (cands.length) {
         var ri = cands.indexOf(recycleIdx) >= 0 ? recycleIdx : aiRecycle(g, res.recycleSeat, res, cands);
-        var rc = r.plays[ri].card, pile = r.piles[res.winner], pi = -1;
+        var rc = r.plays[ri].card, pile = res.void ? [] : r.piles[res.winner], pi = -1;
         pile.forEach(function (x, q) { if (x.card === rc) pi = q; });
         if (pi >= 0) pile.splice(pi, 1);
+        if (res.void) { var di = r.discard.indexOf(rc); if (di >= 0) r.discard.splice(di, 1); }
         r.hands[res.recycleSeat].push(rc);
         res.recycled = { seat: res.recycleSeat, card: rc, from: r.plays[ri].seat, idx: ri };
       }
@@ -2345,7 +2351,8 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
   // Le justicier pose ses cartes face cachée : elles ne sont révélées qu'à la fin du pli.
   function hiddenCard(seat) { return { id: 'hidden-' + seat, deck: (ui.g && ui.g.cur && ui.g.cur.deckOf[seat]) || 'justicier', i: 0, v: -1, num: null, label: '?', kind: 'hidden' }; }
   var FACEDOWN = { justicier: true, volteface: true };
-  function faceDown(g, p, shown) { return !shown && !p.destroyed && p.card.kind !== 'hidden' && FACEDOWN[g.cur.deckOf[p.seat]] && p.seat !== g.human; }
+  function fdDeck(g, id) { return id === 'volteface' || (id === 'justicier' && !(g.settings && g.settings.talionVisible)); }
+  function faceDown(g, p, shown) { return !shown && !p.destroyed && p.card.kind !== 'hidden' && fdDeck(g, g.cur.deckOf[p.seat]) && p.seat !== g.human; }
   function ghostHTML() { return '<div class="card ghost" aria-hidden="true"></div>'; }
 
   // ---------- accueil ----------
@@ -2567,6 +2574,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
       '<div class="field"><label for="set-atout"><span>Atout</span></label><select class="inp" id="set-atout" data-path="atoutMode">' +
       '<option value="suit"' + (s.atoutMode === 'suit' ? ' selected' : '') + '>Une couleur tirée à chaque manche</option>' +
       '<option value="all"' + (s.atoutMode === 'all' ? ' selected' : '') + '>Toutes les cartes de l’Atout sont atout</option></select></div>' +
+      '<div class="field check"><input id="set-talionvis" type="checkbox" data-path="talionVisible"' + (s.talionVisible ? ' checked' : '') + '><label for="set-talionvis"><span>Cartes du talion visibles (sinon posées face cachée)</span></label></div>' +
       '<div class="field check"><input id="set-clover" type="checkbox" data-path="atoutCloverCounts"' + (s.atoutCloverCounts ? ' checked' : '') + '><label for="set-clover"><span>Les trèfles de l’Atout comptent pour le chanceux</span></label></div>' +
       '<div class="field check"><input id="set-manual" type="checkbox" data-opt="manual"' + (c.manual ? ' checked' : '') + '><label for="set-manual"><span>Passer au pli suivant avec un bouton (sans le mode Rapide)</span></label></div>' +
       '<div class="field check"><input id="set-reveal" type="checkbox" data-opt="reveal"' + (c.reveal ? ' checked' : '') + '><label for="set-reveal"><span>Voir les mains des IA (mode test)</span></label></div>' +
@@ -2894,7 +2902,8 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
     out.push('<span class="hwin">' + nm(t.winner) + ' remporte le pli</span> : ' + why + '.');
     if (t.anchorChoice) out.push(nm(t.anchorSeat) + ' (l’ancre) laisse sa carte en place et défausse ' + (t.discarded ? esc(cardShort(t.discarded)) : 'une carte') + ' de sa main.');
     else if (t.anchorSeat >= 0) out.push(nm(t.anchorSeat) + ' (l’ancre) ne garde pas sa carte.');
-    if (t.recycled) out.push(nm(t.recycled.seat) + ' (l’adapté) récupère la carte ' + esc(cardShort(t.recycled.card)) + ' de ' + nm(t.recycled.from) + ' : elle rejoint sa main.');
+    if (t.recycled && t.recycled.seat === t.recycled.from) out.push(nm(t.recycled.seat) + ' (l’adapté) reprend sa carte ' + esc(cardShort(t.recycled.card)) + ' malgré le pli annulé.');
+    else if (t.recycled) out.push(nm(t.recycled.seat) + ' (l’adapté) récupère la carte ' + esc(cardShort(t.recycled.card)) + ' de ' + nm(t.recycled.from) + ' : elle rejoint sa main.');
     if (t.chooserSeat >= 0 && t.nextLeader != null) out.push(nm(t.chooserSeat) + ' (furtif) choisit ' + nm(t.nextLeader) + ' pour mener.');
     return out;
   }
@@ -3009,6 +3018,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
     if (!dec.recycleDone) {
       var rs = prev.recycleSeat, cands = A.recycleCands(g, prev);
       if (rs < 0 || !cands.length) dec.recycleDone = true;
+      else if (prev.void) { dec.recycle = cands[0]; prev.recycleChoice = cands[0]; dec.recycleDone = true; }
       else if (!isHumanSeat(g, rs)) { dec.recycle = A.aiRecycle(g, rs, prev, cands); prev.recycleChoice = dec.recycle; dec.recycleDone = true; }
       else { setWait('recycle', rs); return; }
     }
@@ -3395,7 +3405,7 @@ html[data-arene] body::before{background-image:linear-gradient(rgba(6,8,14,.30),
         if (e.spec) cur.hands = g.cur.hands.map(function (h) { return h.map(function () { return null; }); });
         // Cartes du talion et du volteface : face cachée pour les autres joueurs tant que le pli n'est pas révélé.
         cur.plays = g.cur.plays.map(function (p) {
-          return (!ui.shown && !p.destroyed && FACEDOWN[g.cur.deckOf[p.seat]] && p.seat !== viewer) ? Object.assign({}, p, { card: hiddenCard(p.seat) }) : p;
+          return (!ui.shown && !p.destroyed && fdDeck(g, g.cur.deckOf[p.seat]) && p.seat !== viewer) ? Object.assign({}, p, { card: hiddenCard(p.seat) }) : p;
         });
         snap.cur = cur;
         msg = { t: 'state', you: e.spec ? -1 : e.seat, screen: ui.screen, g: snap, logFrom: e.logSent, logAdd: g.log.slice(e.logSent),
