@@ -679,7 +679,7 @@ html[data-sceaux] .archar { display: block; width: 100%; container-type: inline-
 
 /* Planches Identité-3 : cartes paysage avec 12 emplacements */
 .scland { aspect-ratio: 342 / 207; background-size: 100% 100%; background-repeat: no-repeat; border-radius: 4.2% / 6.8%; box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .7); }
-html[data-sceaux] .scland .scslots { position: absolute; left: 9.87%; top: 87.6%; width: 80.3%; height: 7.6%; margin: 0; padding: 0; background: none; display: grid; grid-template-columns: repeat(var(--cnt, 12), minmax(0, 1fr)); gap: 0; }
+html[data-sceaux] .scland .scslots { position: absolute; left: 9.87%; top: 86.3%; width: 80.3%; height: 7.2%; margin: 0; padding: 0; background: none; display: grid; grid-template-columns: repeat(var(--cnt, 12), minmax(0, 1fr)); gap: 0; }
 .scland .scslots .slotchip { background: transparent; border: 0; border-radius: 0; color: #f2e3b3; font: 700 3.5cqw/1 'Jost', system-ui, sans-serif; text-shadow: 0 1px 1px rgba(0, 0, 0, .8); min-width: 0; padding: 0; }
 .scland .scslots .slotchip.sp { color: #ffd96a; } .scland .scslots .slotchip.bad { color: #ff8aa0; }
 .scland .scslots .slotchip sup { font-size: .55em; top: 0; right: 4%; }
@@ -796,15 +796,14 @@ html[data-sceaux] .card.scface .sclogo { position: absolute; left: 10.2%; bottom
 .hand .pilebox .cardback { --cw: clamp(46px, 11.5vw, 72px); width: var(--cw); }
 @media (orientation: landscape) and (max-height: 520px) { .hand .pilebox .cardback { --cw: 40px; } }
 
-/* cartes d'identité : miniatures des cartes à la place des symboles */
-html[data-sceaux] .scland .scslots { align-items: end; }
-html[data-sceaux] .scland .scslots .slotchip.scimgchip { display: flex; justify-content: center; align-items: flex-end; overflow: visible; }
-html[data-sceaux] .scmini { display: block; position: relative; width: 92%; aspect-ratio: 296 / 392; background-size: 100% 100%; background-repeat: no-repeat; container-type: inline-size; filter: drop-shadow(0 1px 1px #000); }
-html[data-sceaux] .scmini .scsuit { position: absolute; left: 7%; bottom: 5.5%; width: 26%; text-align: center; font: 700 26cqw/1 'Jost', system-ui, sans-serif; color: #f2e3b3; }
+/* cartes d'identité : miniatures des cartes dans les 12 emplacements du bandeau */
+html[data-sceaux] .scland .scslots .slotchip.scimgchip { padding: 0; overflow: hidden; display: block; background: none; border: 0; box-shadow: none; }
+html[data-sceaux] .scmini { display: block; position: relative; width: 100%; height: 100%; background-size: 100% auto; background-position: 50% 55%; background-repeat: no-repeat; container-type: size; border-radius: 2px; }
+html[data-sceaux] .scmini .sclogo { display: none; }
+html[data-sceaux] .scmini .scsuit { position: absolute; left: 4%; bottom: 2%; font: 700 34cqh/1 'Jost', system-ui, sans-serif; color: #f2e3b3; text-shadow: 0 0 2px #000; }
 html[data-sceaux] .scmini .scsuit.st-H, html[data-sceaux] .scmini .scsuit.st-D { color: #ff6b7a; }
-html[data-sceaux] .scmini .scsub { position: absolute; right: 9%; bottom: 14%; font: 800 30cqw/1 'Jost', system-ui, sans-serif; color: #f2e3b3; text-shadow: 0 0 3px #000; }
-html[data-sceaux] .scmini .sclogo { position: absolute; left: 10.2%; bottom: 6.2%; width: 17.5%; aspect-ratio: 1; background-size: contain; background-repeat: no-repeat; background-position: center; }
-html[data-sceaux] .scmini .nx { position: absolute; right: 6%; top: 12%; font: 800 17cqw/1 'Jost', system-ui, sans-serif; color: #ffd96a; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+html[data-sceaux] .scmini .scsub { position: absolute; right: 4%; bottom: 2%; font: 800 38cqh/1 'Jost', system-ui, sans-serif; color: #f2e3b3; text-shadow: 0 0 3px #000; }
+html[data-sceaux] .scmini .nx { position: absolute; right: 4%; top: 4%; font: 800 34cqh/1 'Jost', system-ui, sans-serif; color: #ffd96a; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 
 .gripbacks { display: flex; align-items: center; gap: 2px; margin-top: 4px; flex-wrap: wrap; }
 .gripbacks small { opacity: .7; font-size: 10px; padding: 0 3px; }
